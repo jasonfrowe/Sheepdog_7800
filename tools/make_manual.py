@@ -138,8 +138,8 @@ def images():
     for n in SHOTS:
         crop(n)
     crop("field", (0, 0, 320, 16), "hud", 2)               # the status line
-    crop("won", (150, 40, 300, 150), "pen_zoom", 2)         # the gate, shut
-    crop("drive", (150, 40, 300, 150), "gate_zoom", 2)      # the gate, open
+    crop("won", (150, 40, 300, 152), "pen_zoom", 2)         # the pen, shut
+    crop("drive", (150, 40, 300, 152), "gate_zoom", 2)      # the pen, open
     sprite("spr_sheep", "sheep0", SHEEP)
     sprite("spr_graze", "sheep1", SHEEP)
     sprite("spr_dog", "dog0", DOG)

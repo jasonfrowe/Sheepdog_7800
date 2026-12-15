@@ -3,6 +3,9 @@
 --          drift (under 8 pixels)
 --   flee:  the dog runs left at the flock from the right, 3 s: the flock's
 --          middle goes left (15 pixels or more)
+--   patch: 6 calm sheep on the worn patch in front of the gate, the dog
+--          away, 10 s: 4 or more drawn into the pen
+--   lane:  6 calm in the lane behind the pen, 15 s: none still there
 --   drive: the flock gathered in front of the gate, the dog driving it
 --          from behind (steering it to the gate's line, and stopping
 --          short of the gate), 12 s: 20 or more penned
@@ -68,6 +71,37 @@ local steps = {
     if dt == 180 then
       local x = middle(mm)
       check("flee", st.x - x >= 15, string.format("the middle went from x %.0f to %.0f", st.x, x))
+      snap()
+      return true
+    end
+  end,
+  function(dt, held, mm) -- patch: 6 calm on the worn patch, drawn into the pen
+    if dt == 1 then
+      for i = 6, 23 do put(mm, i, 10 + (i % 6) * 7, 150 + (i // 6) * 7) end
+      for i = 0, 5 do put(mm, i, 82 + (i % 2) * 8, 80 + (i // 2) * 9) end
+    end
+    if dt > 1 then dog(mm, 8, 100) end
+    if dt == 600 then
+      local n = 0
+      for i = 0, 5 do if mm:read_u8(0x6140 + i) ~= 0 then n = n + 1 end end
+      check("patch", n >= 4, string.format("%d of the 6 penned", n))
+      snap()
+      return true
+    end
+  end,
+  function(dt, held, mm) -- lane: 6 calm behind the pen drift back out
+    if dt == 1 then
+      for i = 6, 23 do put(mm, i, 10 + (i % 6) * 7, 150 + (i // 6) * 7) end
+      for i = 0, 5 do put(mm, i, 142 + (i % 2) * 8, 76 + (i // 2) * 12) end
+    end
+    if dt > 1 then dog(mm, 8, 184) end
+    if dt == 900 then
+      local n = 0
+      for i = 0, 5 do
+        local x, y = mm:read_u8(0x6020 + i), mm:read_u8(0x6060 + i)
+        if x >= 132 and y >= 48 and y <= 136 then n = n + 1 end
+      end
+      check("lane", n == 0, string.format("%d of the 6 still behind it", n))
       snap()
       return true
     end

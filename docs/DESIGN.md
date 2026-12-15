@@ -28,10 +28,12 @@ For each sheep it steers, the game:
 
 | | |
 |---|---|
-| **The field** | One screen, 160A (three colours a sprite), 16-line zones. The pen is the paddock right of a fence down the whole field (drawn as characters), its gate a gap halfway down. Nothing's behind it or round it, so no sheep can get caught there (the old pen stood in the field, and fishing them out from behind it was a chore). |
+| **The field** | One screen, 160A (three colours a sprite), 16-line zones. The pen stands in the field (drawn as characters), its gate a gap halfway down its left side, a lane behind it. Step 3 swapped it for a paddock down the whole field; that made it far too easy (penned in 10 s: just push right), so step 4 put the pen back with the RP6502 version's two fixes for its chores. |
+| **The worn patch** | A brown patch in front of the gate (chars 10-11, rows 5-6). A sheep still out standing on it is drawn in, K_PATCH ($20, two thirds of a calm walk) and toward the gate's middle, while the gate's open and the hiker isn't standing on it. A weak pull: it finishes a drive, it doesn't do one. |
+| **The drift back** | A sheep still out that's got past the gate (above, below or behind the pen) drifts back left, K_BACK, and out of the lane behind the pen toward its nearer end, K_LANE. No more fishing them out from behind. |
 | **Five fields** | Picked on the title with the stick, each its own colour, song and best time: 1 meadow (the flock alone), 2 footpath (+ the hiker), 3 hillside (+ the wolf), 4 moor (+ the crow), 5 storm (all, sooner, a faster wolf, and two rams). One new thing a field, so each is learned alone (from the RP6502 version's hazards). |
 | **The hazards** | asm/hazard.asm. Each in the flock's arrays after the dog (mv_hold holds it), away, then coming, staying, leaving. The **hiker** walks to the gate and stands in front of it (6 s); the sheep run from it (28 pixels), so none get in. The **wolf** comes from the left and hunts the middle of the flock still out (this side of the fence) for 12 s: they bolt from it (56 pixels) and bunch. The **crow** flies down and circles 20 pixels round the flock's middle: those under it scatter (24 pixels). A bark within 64 sends one off, or the dog running (not crouched) within 16. The **rams** (sheep 0 and 1, tan) notice the dog only within 14 pixels till it barks, and take no alarm from the others. Each hazard calls as it comes and when it's sent off. |
-| **The pen's safe** | Nothing gets a penned sheep out: the hazards don't frighten it, and it counts only penned sheep as its neighbours, so the flock outside can't draw it (or its alarm) back out through the gate. (The RP6502 version's crow flushed the pen; that undid the player's work, so it's gone.) |
+| **The pen's safe** | Nothing gets a penned sheep out: the hazards don't frighten it, the fences hide the dog from it when the dog's beside or behind the pen, and it counts only penned sheep as its neighbours, so the flock outside can't draw it (or its alarm) back out through the gate. (The RP6502 version's crow flushed the pen; that undid the player's work, so it's gone.) |
 | **The best times** | One a field, on a SaveKey (asm/save.asm, savekey.asm from Cosmic Arc II): 13 bytes at $7A00, checksummed. No SaveKey: kept till the power's off. The web player keeps them in the browser. |
 | **The flock** | 24 sheep, 8 x 8 sprites: walking, or grazing (head down) when slow; facing their way. |
 | **The dog** | The stick runs (1.25 pixels a frame, eased). Button 1 barks: for 40 frames its reach is 72 pixels, not 40. Button 2 held crouches: slow (0.375), and its reach drops to 24, so it can creep up without scattering them. (7800basic's joy0fire1 is button 1.) |
@@ -73,7 +75,10 @@ speed there. Every routine takes about twice its cycle count once the
 flock's on screen. What I measured as I built it:
 
 - **8 steered a frame took 220%.** The game ran at 20 frames a second.
-- **The fence loop for every sheep near the pen** took 50%.
+- **The fence loop for every sheep near the pen** took 50%. Now it runs
+  only for a sheep that's changed pixel and is in a fence's 9-pixel band.
+- **The pen's uprights** are drawn a character each, not with blanks
+  between (each blank character costs DMA on every line of its zone).
 
 The adaptive steering count keeps it at 60. The bot test sees about 12
 slow frames in 90 seconds.
@@ -85,6 +90,10 @@ slow frames in 90 seconds.
     (under 8 pixels).
   - **flee:** the dog runs at the flock from the right; its middle goes
     left.
+  - **patch:** 6 calm sheep on the worn patch, the dog away; 4 or more
+    drawn in within 10 s (none without the pull).
+  - **lane:** 6 calm in the lane behind the pen; none still there after
+    15 s (all of them without the drift).
   - **drive:** the flock gathered in front of the gate, the dog driving
     from behind; 20 or more penned in 12 s.
   - **speed:** all through, under a second's slowdown.
@@ -136,7 +145,9 @@ creep up and left either.
   hz_next), how long they stay, how far the sheep run from them, how
   near a bark sends them off. All tables in asm/hazard.asm.
 - **Speed with everything about.** The storm field with all three hazards
-  out loses about 6% of its frames (the adaptive steering holds it). The
+  out loses about 5% of its frames (the adaptive steering holds it: it
+  steers one sheep, not two, after a frame over BUSY, 24, of the RIOT's
+  29 ticks). The
   hazards' fear (a trig call each, for each steered sheep) and their three
   plotsprites are the cost.
 
@@ -155,8 +166,11 @@ creep up and left either.
 1. **Prototype, step 1:** the field, the pen, the flock, the dog.
 2. **Step 2:** the drift fixed; the title, the clock and the best
    time, the gate shutting, time up, Reset; the music.
-3. **Step 3** (this): the paddock (no lane behind the pen); five fields
+3. **Step 3:** the paddock (no lane behind the pen); five fields
    picked on the title, with the hiker, the wolf, the crow and the rams
    (from the RP6502 version); best times saved on a SaveKey; a song for
    each field; the effects.
-4. Then tuning the hazards by playing, and the open questions.
+4. **Step 4** (this): the pen back (the paddock was too easy), with the
+   worn patch's pull and the drift back out from behind it (both from the
+   RP6502 version).
+5. Then tuning the hazards by playing, and the open questions.

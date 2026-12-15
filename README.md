@@ -8,7 +8,7 @@ flocking rules each frame: it stays near the others, goes their way, keeps
 out from under their feet, and runs from the dog. Bark to scatter them;
 crouch to creep up without a fuss.
 
-[![The storm field: the flock, the dog, the hiker, a ram and the paddock. Click to play it in your browser](docs/sheepdog_field.png)](https://jasonfrowe.github.io/Sheepdog_7800/)
+[![The storm field: the flock, the dog, the hiker, a ram and the pen. Click to play it in your browser](docs/sheepdog_field.png)](https://jasonfrowe.github.io/Sheepdog_7800/)
 
 **[▶ Play it in your browser](https://jasonfrowe.github.io/Sheepdog_7800/)**
 (keyboard or gamepad: the arrows, [Z] and [X]), from the main branch as it
@@ -17,8 +17,9 @@ an Atari 7800 emulator with the AstroCart's math unit.
 
 **[The manual](docs/manual/Sheepdog_Manual_5x7.pdf)** (a 5 x 7 inch booklet).
 
-**Status:** prototype, step 3. Pen all 24 in the paddock (right of a fence
-down the field, its gate halfway down), against the clock. The gate shuts
+**Status:** prototype, step 4. Pen all 24, against the clock: in through
+the gate on the pen's left, where a worn patch draws them in (and those
+that stray round the pen slowly wander back out). The gate shuts
 behind the last one and the clock stops; at 5:00 it's time up. Steer the
 dog with the stick. Button 1 barks: they run from further off. Hold button
 2 to crouch: slow, and they hardly notice you. Reset starts the field
@@ -71,14 +72,14 @@ branch has the math unit and its trig block.
 | Path | |
 |---|---|
 | `src/sheepdog.bas` | The game (7800basic): the title and the fields, the clock, the music's stages, the effects |
-| `src/asm/flock.asm` | The flock (steering, moving, the fence, the pen's count), the dog, the flock's plotter, the status line's and title's text |
+| `src/asm/flock.asm` | The flock (steering, moving, the fences, the worn patch's pull, the pen's count), the dog, the flock's plotter, the status line's and title's text |
 | `src/asm/hazard.asm` | The fields' hazards: the hiker, the wolf, the crow; the rams |
 | `src/asm/save.asm`, `src/asm/savekey.asm` | The best times on a SaveKey (the driver from Cosmic Arc II) |
 | `src/asm/sound.asm` | The POKEY music player (from Sonar), in bank 7 |
 | `src/asm/game.asm` | The game's calls into bank 7's music |
 | `src/gfx/` | Graphics, made by `tools/gfx.py` (committed) |
 | `src/gen/` | The songs, made by `tools/music.py` |
-| `tools/gfx.py` | The sheep, the dog, the font and the fence's pieces, drawn in code |
+| `tools/gfx.py` | The sheep, the dog, the font, the fence's pieces and the worn patch, drawn in code |
 | `tools/music.py`, `tools/musicgen/` | The songs: generated, a seed and a style each |
 | `tools/test_flock.sh`, `tools/emu/flocktest.lua` | Headless test: the flock in set scenes; the frame rate and budget |
 | `tools/test_game.sh`, `tools/emu/gametest.lua` | Headless test: the game's flow and its music |

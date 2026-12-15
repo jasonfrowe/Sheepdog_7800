@@ -44,7 +44,7 @@ emu.register_frame_done(function()
     if (f >= 160 and f < 164) or (f >= 180 and f < 184) then held["P1 Right"] = true end
     if f >= 200 and f < 204 then held["P1 Button 1"] = true end
     if f == 230 then mm:write_u8(0x6214, 1); mm:write_u8(0x6215, 23) end
-    if f >= 240 and f < 260 then for i = 0, 23 do put(mm, i, 116 + (i % 5) * 6, 64 + (i // 5) * 12) end end
+    if f >= 240 and f < 260 then for i = 0, 23 do put(mm, i, 104 + (i % 5) * 6, 64 + (i // 5) * 12) end end
     if f == 400 then
       check("won", mm:read_u8(0xE8) == 2 and mm:read_u8(0xEB) == 2, string.format("state %d, field %d", mm:read_u8(0xE8), mm:read_u8(0xEB)))
       check("kept", mm:read_u8(0x6432) == 1 and mm:read_u8(0x6438 + 2) == 23, bests(mm))

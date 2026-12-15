@@ -30,9 +30,9 @@ local function put(mm, i, x, y)
   mm:write_u8(0x6040 + i, 0); mm:write_u8(0x6060 + i, y)
   for a = 0x6080, 0x60E0, 0x20 do mm:write_u8(a + i, 0) end
 end
--- sheep 0 to n-1 in the paddock (a sprite's top-left: x 116-140, y 64-124)
+-- sheep 0 to n-1 in the pen (a sprite's top-left: x 104-128, y 64-124)
 local function pen(mm, n)
-  for i = 0, n - 1 do put(mm, i, 116 + (i % 5) * 6, 64 + (i // 5) * 12) end
+  for i = 0, n - 1 do put(mm, i, 104 + (i % 5) * 6, 64 + (i // 5) * 12) end
 end
 local function song(mm) return mm:read_u8(0x7183), mm:read_u8(0x7100) end
 

@@ -15,7 +15,7 @@
 
 NSHEEP   = 24
 STEER    = 2      ; sheep steered a frame (but 1 after a frame that ran
-BUSY     = 26     ; over BUSY of the RIOT's 29 ticks)
+BUSY     = 24     ; over BUSY of the RIOT's 29 ticks)
 NEAR     = 24     ; a neighbour: within NEAR pixels each way
 NMAX     = 6      ; neighbours counted at most
 SEP      = 8      ; too close: within SEP pixels each way
@@ -37,15 +37,27 @@ V_WANDER = $0018  ; and its speed
 
 ; the field (a sprite's top-left): x 0-152, y FIELD_Y-184
 FIELD_Y  = 16
-; the pen: the paddock right of a fence down the whole field (drawn by
-; sheepdog.bas, char 13 of rows 1-11), so there's nothing behind it or round
-; it for sheep to get caught in. The fence is the line a sheep's middle
-; can't come within 4 of, x PEN_X0, but for the gate, GATE_Y0-GATE_Y1
-PEN_X0   = 108
-PEN_CX   = 128    ; the paddock's middle (a sprite's top-left)
-PEN_CY   = 96
+; the pen (drawn by sheepdog.bas, chars 12-17 x 3-8, a lane to its right):
+; its fences, the lines a sheep's middle can't come within 4 of: up and
+; down at x PEN_X0 (but for the gate, GATE_Y0-GATE_Y1) and PEN_X1, and
+; across at y PEN_Y0 and PEN_Y1
+PEN_X0   = 100
+PEN_X1   = 140
+PEN_Y0   = 56
+PEN_Y1   = 136
+PEN_CX   = (PEN_X0 + PEN_X1) / 2 - 4   ; its middle (a sprite's top-left)
+PEN_CY   = (PEN_Y0 + PEN_Y1) / 2 - 4
 GATE_Y0  = 80
 GATE_Y1  = 111
+; the worn patch in front of the gate (sheepdog.bas, chars 10-11 x 5-6): a
+; sheep on it (a sprite's top-left, PATCH_X0 up to the gate) is drawn in,
+; K_PATCH, while the gate's open and the hiker isn't standing there. One out
+; past the gate (above, below or behind the pen) drifts back left, K_BACK,
+; and out of the lane behind it up or down, K_LANE
+PATCH_X0 = PEN_X0-20
+K_PATCH  = $20    ; (1/256 pixels a frame: a calm sheep walks at VWALK)
+K_BACK   = $20
+K_LANE   = $18
 
 ; the math unit (docs/MATHUNIT.md)
 M_A      = $0430
@@ -305,6 +317,23 @@ fs_rr1
     lda f_reach
 fs_rr2
     sta f_hr
+    ; a penned sheep doesn't see the dog through the fences: past the gate
+    ; and not in the pen (fetching one from round it doesn't stir the pen)
+    lda f_inx
+    beq fs_see
+    lda dg_xh
+    cmp #PEN_X0-8
+    bcc fs_see
+    cmp #PEN_X1-8
+    bcs fs_hid
+    lda dg_yh
+    cmp #PEN_Y0+1
+    bcc fs_hid
+    cmp #PEN_Y1-8
+    bcc fs_see
+fs_hid
+    jmp fs_nofear
+fs_see
     lda dg_xh
     sec
     sbc f_cx
@@ -470,6 +499,7 @@ fs_mid2
     lda T_Y+1
     sta f_fy+1
 fs_flee
+    jsr fs_pen
     lda f_fx
     sta f_t
     lda f_fx+1
@@ -773,6 +803,78 @@ fs_pull1
     lda f_t+1
     jmp fs_add16
 
+; the pen's pulls on a sheep still out (into f_fx, f_fy): on the patch in
+; front of the open gate, in, and toward the gate's middle; out past the
+; gate (above, below or behind the pen), back left, and out of the lane
+; behind it toward the nearer end
+fs_pen
+    ldx f_i
+    lda fl_in,x
+    bne pn_r
+    lda f_cx
+    cmp #PATCH_X0
+    bcc pn_r
+    cmp #PEN_X0-3
+    bcs pn_past
+    lda f_cy
+    cmp #GATE_Y0-4
+    bcc pn_r
+    cmp #GATE_Y1-4+1
+    bcs pn_r
+    lda fl_gate
+    bne pn_r
+    lda hz_st          ; (the hiker standing in front of it: hazard.asm)
+    cmp #2
+    beq pn_r
+    lda #K_PATCH
+    ldx #0
+    jsr pn_add
+    lda #(GATE_Y0+GATE_Y1)/2-4
+    sec
+    sbc f_cy
+    ldx #2
+    jmp pn_add
+pn_past
+    cmp #PEN_X0        ; (its middle by the gatepost: neither)
+    bcc pn_r
+    cmp #PEN_X1-8
+    bcs pn_lane
+    lda f_cy
+    cmp #PEN_Y0-4
+    bcc pn_back
+    cmp #PEN_Y1-4
+    bcc pn_r           ; (in the pen, not counted yet)
+pn_back
+    lda #256-K_BACK
+    ldx #0
+    jmp pn_add
+pn_lane
+    lda #256-K_BACK
+    ldx #0
+    jsr pn_add
+    lda f_cy
+    cmp #PEN_CY
+    lda #K_LANE
+    bcs pn_dn
+    lda #256-K_LANE
+pn_dn
+    ldx #2
+; f_fx + X += A (signed)
+pn_add
+    ldy #0
+    cmp #$80
+    bcc pn_p
+    dey
+pn_p
+    clc
+    adc f_fx,x
+    sta f_fx,x
+    tya
+    adc f_fx+1,x
+    sta f_fx+1,x
+pn_r
+    rts
+
 ; a push off the edges: A the position from the low edge (0 to the high
 ; edge's FIELD_W or FIELD_H, Y 0 or 2), into f_desx + Y
 fs_edge
@@ -942,6 +1044,13 @@ fc_a
     lda fl_xh,x
     cmp #PEN_X0-4+1
     bcc fc_out
+    cmp #PEN_X1-4
+    bcs fc_out
+    lda fl_yh,x
+    cmp #PEN_Y0-4+1
+    bcc fc_out
+    cmp #PEN_Y1-4
+    bcs fc_out
     inc fl_in,x
     inc f_pen
     bne fc_n
@@ -1018,42 +1127,140 @@ mh_yb
     sta fl_yh,x
     jsr mh_by
 mh_w
-    ; the fence: a middle that comes within 4 of it (and wasn't), but in
-    ; the gate (shut: anywhere), goes back. Only near it (most of the time,
-    ; nothing to do: a move's at most 2 pixels)
+    ; the fences: a middle that comes within 4 of one (and wasn't), over
+    ; its length, goes back. Only near the pen (most of the time, nothing
+    ; to do: a move's at most 2 pixels; nor if it's still on the same pixel)
     lda fl_xh,x
-    cmp #PEN_X0-12
-    bcc mh_r
-    cmp #PEN_X0+4
-    bcs mh_r
+    cmp f_ox
+    bne mh_w1
+    lda fl_yh,x
+    cmp f_oy
+    beq mh_r0
+mh_w1
+    ; and only in a fence's band (well inside the pen, nothing either)
     lda fl_xh,x
-    clc
-    adc #4
-    sec
-    sbc #PEN_X0-4
-    cmp #9
-    bcs mh_r
+    cmp #PEN_X0-8
+    bcc mh_r0
+    cmp #PEN_X1+1
+    bcs mh_r0
+    lda fl_yh,x
+    cmp #PEN_Y0-8
+    bcc mh_r0
+    cmp #PEN_Y1+1
+    bcs mh_r0
+    lda fl_xh,x
+    cmp #PEN_X0+1
+    bcc mh_go
+    cmp #PEN_X1-8
+    bcs mh_go
+    lda fl_yh,x
+    cmp #PEN_Y0+1
+    bcc mh_go
+    cmp #PEN_Y1-8
+    bcs mh_go
+mh_r0
+    rts
+mh_go
     lda f_ox
     clc
     adc #4
-    sec
-    sbc #PEN_X0-4
-    cmp #9
-    bcc mh_r
-    ldy fl_gate        ; (the gate shut: the whole fence)
-    bne mh_bl
+    sta f_ox
+    lda f_oy
+    clc
+    adc #4
+    sta f_oy
+    lda fl_xh,x
+    clc
+    adc #4
+    sta f_nx
     lda fl_yh,x
     clc
     adc #4
+    sta f_ny
+    ; the left fence (but the gate): the middle now within 4 of it, and not
+    ; before, over its length
+    lda f_nx
+    sec
+    sbc #PEN_X0-4
+    cmp #9
+    bcs mh_right
+    lda f_ox
+    sec
+    sbc #PEN_X0-4
+    cmp #9
+    bcc mh_right
+    lda f_ny
+    cmp #PEN_Y0-4
+    bcc mh_right
+    cmp #PEN_Y1+5
+    bcs mh_right
+    ldy fl_gate        ; (the gate shut: the whole fence)
+    bne mh_bl
     cmp #GATE_Y0+4
     bcc mh_bl
     cmp #GATE_Y1-3
-    bcc mh_r
+    bcc mh_right
 mh_bl
     lda f_ox
+    sec
+    sbc #4
     sta fl_xh,x
-    jmp mh_bx
-mh_r
+    jsr mh_bx
+mh_right
+    ; the right fence, the same (no gate)
+    lda f_nx
+    sec
+    sbc #PEN_X1-4
+    cmp #9
+    bcs mh_across
+    lda f_ox
+    sec
+    sbc #PEN_X1-4
+    cmp #9
+    bcc mh_across
+    lda f_ny
+    cmp #PEN_Y0-4
+    bcc mh_across
+    cmp #PEN_Y1+5
+    bcs mh_across
+    lda f_ox
+    sec
+    sbc #4
+    sta fl_xh,x
+    jsr mh_bx
+mh_across
+    ; the top and bottom fences, between the left and right
+    lda f_nx
+    cmp #PEN_X0-4
+    bcc mh_r1
+    cmp #PEN_X1+5
+    bcs mh_r1
+    ldy #PEN_Y0
+    jsr mh_ay
+    ldy #PEN_Y1
+; a fence across at y = Y
+mh_ay
+    sty f_t
+    lda f_ny
+    sec
+    sbc f_t
+    clc
+    adc #4
+    cmp #9
+    bcs mh_r1
+    lda f_oy
+    sec
+    sbc f_t
+    clc
+    adc #4
+    cmp #9
+    bcc mh_r1
+    lda f_oy
+    sec
+    sbc #4
+    sta fl_yh,x
+    jmp mh_by
+mh_r1
     rts
 ; the velocity turned back and halved: x, y
 mh_bx

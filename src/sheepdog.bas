@@ -29,7 +29,7 @@
  const LIMIT = 5
 
  characterset font
- alphachars ' !~#$%&~()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh'
+ alphachars ' !~#$%&~()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl'
 
  goto start
 
@@ -185,24 +185,20 @@ end
  gosub fieldscreen
  goto main
 
- rem ** the field's screen: the paddock's fence down the field (char 13,
- rem ** rows 1-11), its gate rows 5-6, open or shut
+ rem ** the field's screen: the pen (chars 12-17, rows 3-8; its gate rows
+ rem ** 5-6 on the left, open or shut), the worn patch in front of the
+ rem ** gate (chars 10-11, 'ij' over 'kl')
 fieldscreen
  doublebuffer off
  clearscreen
- plotchars 'c' 3 104 1
- plotchars 'c' 3 104 2
- plotchars 'c' 3 104 3
- plotchars 'c' 3 104 4
- if !gate then goto fieldscreen2
- plotchars 'c' 3 104 5
- plotchars 'c' 3 104 6
-fieldscreen2
- plotchars 'c' 3 104 7
- plotchars 'c' 3 104 8
- plotchars 'c' 3 104 9
- plotchars 'c' 3 104 10
- plotchars 'c' 3 104 11
+ rem ** (the uprights one character each: blanks between would cost DMA)
+ plotchars 'daaaae' 3 96 3
+ plotchars 'c' 3 96 4 : plotchars 'c' 3 136 4
+ plotchars 'ij' 3 80 5 : plotchars 'c' 3 136 5
+ plotchars 'kl' 3 80 6 : plotchars 'c' 3 136 6
+ if gate then plotchars 'c' 3 96 5 : plotchars 'c' 3 96 6
+ plotchars 'c' 3 96 7 : plotchars 'c' 3 136 7
+ plotchars 'faaaag' 3 96 8
  drawscreen
  doublebuffer on
  savescreen

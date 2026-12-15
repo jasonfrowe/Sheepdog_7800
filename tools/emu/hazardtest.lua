@@ -56,7 +56,8 @@ end
 local function start(mm, held, dt, fld, k)
   if dt == 1 then mm:write_u8(0xEB, fld) end
   if dt >= 2 and dt < 6 then held["Reset"] = true end
-  if dt == 20 and k then mm:write_u8(0x6273 + k, 0) end
+  -- (again till it comes: a write in the middle of a long frame can be lost)
+  if dt >= 20 and dt < 30 and k and st(mm, k) == 0 then mm:write_u8(0x6273 + k, 0) end
 end
 
 local s = {}
@@ -69,7 +70,7 @@ local steps = {
     if not s.gate and st(mm, 0) == 2 then s.gate = dt; s.hx, s.hy = at(mm, 0) end
     if s.gate and dt == s.gate + 60 then snap() end
     if s.gate and dt >= s.gate + 90 and not s.shoo then
-      run(mm, held, 70, 88)
+      run(mm, held, 60, 88)
       if dt == s.gate + 160 then s.bark = dt end
       if s.bark then bark(held, dt, s.bark) end
       if s.bark and not s.yelp and mm:read_u8(0x717A) == 1 then s.yelp = dt end  -- SFX_BARK on channel 0
@@ -78,7 +79,7 @@ local steps = {
     if s.shoo and not s.gone and st(mm, 0) == 0 then s.gone = dt end
     if dt == 1500 then
       check("hiker call", s.call ~= nil, "at " .. tostring(s.call))
-      check("hiker", s.gate and math.abs(s.hx - 88) <= 2 and math.abs(s.hy - 88) <= 2,
+      check("hiker", s.gate and math.abs(s.hx - 80) <= 2 and math.abs(s.hy - 88) <= 2,
         string.format("at the gate at frame %s, (%s, %s)", tostring(s.gate), tostring(s.hx), tostring(s.hy)))
       check("bark", s.yelp ~= nil, "heard at " .. tostring(s.yelp))
       check("hiker off", s.shoo and s.bark and s.shoo - s.bark < 10 and s.gone and mm:read_u8(0x6273) > 0,
@@ -109,7 +110,8 @@ local steps = {
   end,
   function(dt, held, mm) -- the crow
     start(mm, held, dt, 3, 2)
-    if dt == 20 then block(mm, 40, 100); dog(mm, 8, 180); mm:write_u8(0x6274, 200) end -- (the wolf kept away)
+    if dt == 20 then block(mm, 40, 100); dog(mm, 8, 180) end
+    if dt >= 20 and dt < 30 then mm:write_u8(0x6274, 200) end -- (the wolf kept away)
     if not s.round and st(mm, 2) == 2 then s.round = dt end
     if s.round and dt == s.round + 40 then s.al = alarmed(mm); snap() end
     if s.round and dt >= s.round + 60 and not s.off then
@@ -135,13 +137,13 @@ local steps = {
   end,
   function(dt, held, mm) -- the rams
     start(mm, held, dt, 4)
-    if dt == 20 then for k = 0, 2 do mm:write_u8(0x6273 + k, 200) end end
+    if dt >= 20 and dt < 30 then for k = 0, 2 do mm:write_u8(0x6273 + k, 200) end end
     if dt == 20 then
       -- ram 0 and sheep 5, 20 pixels from the dog; the rest far off
       block(mm, 10, 20, 2)
       put(mm, 0, 40, 120); put(mm, 5, 80, 120); put(mm, 1, 10, 60)
     end
-    if dt >= 20 and dt < 100 then
+    if dt >= 20 and dt < 120 then
       -- held there (their alarms left alone)
       mm:write_u8(0x6020, 40); mm:write_u8(0x6060, 120); mm:write_u8(0x6025, 80); mm:write_u8(0x6065, 120)
       dog(mm, 60, 120)
@@ -151,7 +153,7 @@ local steps = {
       snap()
     end
     bark(held, dt, 85)
-    if dt == 100 then
+    if dt == 120 then
       local r = mm:read_u8(0x6120)
       check("rams", s.ram == 0 and s.sheep > 0 and r > 0,
         string.format("the ram's alarm %d, the sheep's %d; barked, the ram's %d", s.ram, s.sheep, r))
@@ -162,7 +164,7 @@ local steps = {
   function(dt, held, mm) -- the pen safe from them all
     start(mm, held, dt, 4)
     if dt >= 20 and dt < 40 then
-      for i = 0, 11 do put(mm, i, 116 + (i % 4) * 8, 60 + (i // 4) * 16) end
+      for i = 0, 11 do put(mm, i, 104 + (i % 4) * 7, 64 + (i // 4) * 16) end
       block(mm, 30, 100, 12)
       dog(mm, 8, 180)
       for k = 0, 2 do mm:write_u8(0x6273 + k, 0) end

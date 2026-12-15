@@ -32,7 +32,7 @@ local function block(mm, x, y)
 end
 -- all 24 in the pen
 local function pen(mm)
-  for i = 0, 23 do put(mm, i, 116 + (i % 5) * 6, 64 + (i // 5) * 12) end
+  for i = 0, 23 do put(mm, i, 104 + (i % 5) * 6, 64 + (i // 5) * 12) end
 end
 local function clock(mm, mins, secs) mm:write_u8(0x6214, mins); mm:write_u8(0x6215, secs) end
 local function st(mm, k) return mm:read_u8(0x6270 + k) end
@@ -40,7 +40,10 @@ local function st(mm, k) return mm:read_u8(0x6270 + k) end
 local function start(mm, held, dt, fld, k)
   if dt == 1 then mm:write_u8(0xEB, fld) end
   if dt >= 2 and dt < 6 then held["Reset"] = true end
-  if dt == 20 then for j = 0, 2 do mm:write_u8(0x6273 + j, j == k and 0 or 250) end end
+  -- (again for a while: a write in the middle of a long frame can be lost)
+  if dt >= 20 and dt < 30 then
+    for j = 0, 2 do if j ~= k then mm:write_u8(0x6273 + j, 250) elseif st(mm, j) == 0 then mm:write_u8(0x6273 + j, 0) end end
+  end
 end
 local s = {}
 
@@ -81,8 +84,8 @@ local steps = {
         if math.abs(wy - py) > 2 then held[wy > py and "P1 Down" or "P1 Up"] = true end
       end
     end
-    if dt == 330 then shot("drive") end
-    return dt == 340
+    -- (most in, the last few at the gate: the patch takes them in quickly)
+    if mm:read_u8(0x6210) >= 18 or dt == 330 then shot("drive"); return true end
   end,
   function(dt, held, mm) -- a fresh field (Reset), then all penned at 1:47: the gate shuts
     if dt >= 2 and dt < 6 then held["Reset"] = true end
@@ -125,7 +128,7 @@ local steps = {
     start(mm, held, dt, 4, 0)
     if dt == 20 then
       block(mm, 20, 120)
-      for i = 12, 23 do put(mm, i, 116 + (i % 4) * 8, 60 + ((i - 12) // 4) * 16) end
+      for i = 12, 23 do put(mm, i, 104 + (i % 4) * 7, 64 + ((i - 12) // 4) * 16) end
       dog(mm, 60, 40)
     end
     if not s.at and st(mm, 0) == 2 then s.at = dt end
