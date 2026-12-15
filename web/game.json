@@ -1,0 +1,22 @@
+{
+  "slug": "sheepdog",
+  "title": "Sheepdog 7800",
+  "title_accent": "7800",
+  "tagline": "Herd the flock into the pen: every sheep thinks for itself. An Atari 7800 game for the AstroCart (in development)",
+  "rom": "build/sheepdog.a78",
+  "build": "tools/build.sh",
+  "ready": "Press Z to start. Z barks, hold X to crouch. Click or press a key for sound.",
+  "controls": [
+    ["Run", "[↑] [↓] [←] [→]"],
+    ["Bark (they run from further off)", "[Z]"],
+    ["Crouch (slow; they hardly notice you)", "hold [X]"],
+    ["Start (on the title)", "[Z]"],
+    ["A new field", "[F3] Reset"]
+  ],
+  "about": [
+    "You're a border collie, and the flock is 24 sheep that each follow the flocking rules every frame: stay near the others, go their way, keep out from under their feet, run from the dog. A frightened flock bunches; alarm spreads through it; calm sheep wander off to graze. Pen all 24 against the clock: the gate shuts behind the last, and the music, on two POKEYs, builds as the pen fills.",
+    "Built for the AstroCart: its math unit does each sheep's divides, distances and turns, dozens a frame, more than a stock 6502 could. <a href=\"https://github.com/jasonfrowe/Sheepdog_7800/blob/main/docs/DESIGN.md\">The design</a> says where it's going."
+  ],
+  "repo": "https://github.com/jasonfrowe/Sheepdog_7800",
+  "image": "docs/sheepdog_field.png"
+}

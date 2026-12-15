@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Sheepdog's graphics, drawn in code: writes src/gfx/*.png (160A: a 2-bit
+palette PNG, index 0 clear, 1-3 the sprite palette's three colours).
+Standard library only, so the build needs nothing installed.
+
+Art is ASCII: '.' clear, 'a' 'b' 'c' colours 1, 2, 3. A 160A pixel is
+about twice as wide as it is tall, so a sheep 8 pixels wide is 16 on the
+screen.
+
+  sheep0-3.png  a sheep, 8 x 8: 0 walking right, 1 grazing right (its head
+                down), 2 and 3 the same facing left. a wool, b face and
+                legs, c the wool's shadow. Consecutive: plotsprite's frames
+  dog0-3.png    the dog, a border collie, 8 x 8: 0 and 1 running right
+                (its legs), 2 and 3 left. a black, b white, c tongue
+  dog4-5.png    crouched, right and left
+  font.png      the font, for doublewide characters (8 pixels each, 16
+                lines: menufont.png's 8 x 8 glyphs drawn twice as tall),
+                ' ' to 'Z' in colour 1 (alphachars, sheepdog.bas: '"' and
+                "'" are '~'), then the fence's pieces (FENCE), the letters
+                a-h in alphachars, in colours 1-3: a b rails (horizontal),
+                c a post with a rail (vertical), d e f g the corners (top
+                left, top right, bottom left, bottom right), h a gatepost
+                (the end of a rail)
+"""
+
+from __future__ import annotations
+
+import struct
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GFX = ROOT / "src" / "gfx"
+
+# only for looking at the files: 7800basic takes the indices
+PALETTE = [(0, 0, 0), (240, 240, 230), (30, 30, 30), (170, 170, 160)]
+
+
+def png(name, rows):
+    """ASCII art (.abc) to a 2-bit palette PNG"""
+    w = len(rows[0])
+    assert w % 4 == 0, f"{name}: width {w} not a multiple of 4"
+    raw = b""
+    for y, r in enumerate(rows):
+        assert len(r) == w, f"{name} row {y}: {len(r)} != {w}"
+        px = [".abc".index(ch) for ch in r]
+        raw += b"\0" + bytes((px[i] << 6) | (px[i + 1] << 4) | (px[i + 2] << 2) | px[i + 3] for i in range(0, w, 4))
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    (GFX / f"{name}.png").write_bytes(
+        b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, len(rows), 2, 3, 0, 0, 0))
+        + chunk(b"PLTE", bytes(v for c in PALETTE for v in c)) + chunk(b"IDAT", zlib.compress(raw, 9))
+        + chunk(b"IEND", b""))
+
+
+def art(text):
+    return [ln.strip() for ln in text.strip().splitlines()]
+
+
+def mirror(rows):
+    return [r[::-1] for r in rows]
+
+
+SHEEP_WALK = art("""
+    ........
+    ..caac..
+    .caaaac.
+    caaaaabb
+    aaaaaabb
+    .aaaaa..
+    .b...b..
+    .b...b..
+""")
+SHEEP_GRAZE = art("""
+    ........
+    ..caac..
+    .caaaac.
+    caaaaac.
+    aaaaaabb
+    .aaaaabb
+    .b...b..
+    .b...b..
+""")
+DOG_RUN1 = art("""
+    ........
+    ......a.
+    ......aa
+    aaaaaaab
+    .aabbaa.
+    .aaaaa..
+    .b...b..
+    b.....b.
+""")
+DOG_RUN2 = art("""
+    ........
+    ......a.
+    ......aa
+    aaaaaaab
+    .aabbaa.
+    .aaaaa..
+    ..b.b...
+    ..b.b...
+""")
+DOG_CROUCH = art("""
+    ........
+    ........
+    ........
+    ......a.
+    ......aa
+    aaaaaaab
+    .aabbaac
+    bbaaaabb
+""")
+
+
+def font():
+    """menufont.png (1-bit, 8 x 8 glyphs, glyph k at x = 8k): ' ' to 'Z',
+    each line twice, then FENCE"""
+    d = (GFX / "menufont.png").read_bytes()
+    i, idat = 8, b""
+    while i < len(d):
+        n = struct.unpack(">I", d[i:i + 4])[0]
+        t, c = d[i + 4:i + 8], d[i + 8:i + 8 + n]
+        if t == b"IHDR":
+            w, h = struct.unpack(">II", c[:8])
+        elif t == b"IDAT":
+            idat += c
+        i += 12 + n
+    raw, stride = zlib.decompress(idat), (w + 7) // 8
+    bits = [[(raw[y * (stride + 1) + 1 + x // 8] >> (7 - x % 8)) & 1 for x in range(w)] for y in range(h)]
+    rows = [""] * 16
+    for k in range(32, 91):
+        for y in range(16):
+            rows[y] += "".join("a" if bits[y // 2][k * 8 + x] else "." for x in range(8))
+    for g in FENCE:
+        for y in range(16):
+            rows[y] += g[y]
+    png("font", rows)
+
+
+# the fence's pieces, 8 x 16: a rail's top, b its shadow, c a post
+RAIL = ["........"] * 5 + ["aaaaaaaa", "bbbbbbbb"] + ["........"] * 2 + ["aaaaaaaa", "bbbbbbbb"] + ["........"] * 5
+POST = ["...cc..."] * 16
+
+
+def corner(left, top):
+    """a corner post where a rail (to the left or right) meets the upright
+    one (up or down)"""
+    rows = []
+    for y in range(16):
+        r = list(RAIL[y]) if RAIL[y] != "........" else list("........")
+        if left:
+            r = [c if x <= 4 else "." for x, c in enumerate(r)]
+        else:
+            r = [c if x >= 3 else "." for x, c in enumerate(r)]
+        if (top and y >= 4) or (not top and y <= 11):
+            r[3] = r[4] = "c"
+        rows.append("".join(r))
+    return rows
+
+
+GATEPOST = ["........"] * 3 + ["..cccc.."] * 10 + ["........"] * 3
+FENCE = [RAIL, RAIL, POST, corner(False, True), corner(True, True), corner(False, False), corner(True, False), GATEPOST]
+
+
+def main():
+    GFX.mkdir(parents=True, exist_ok=True)
+    for k, rows in enumerate((SHEEP_WALK, SHEEP_GRAZE, mirror(SHEEP_WALK), mirror(SHEEP_GRAZE))):
+        png(f"sheep{k}", rows)
+    for k, rows in enumerate((DOG_RUN1, DOG_RUN2, mirror(DOG_RUN1), mirror(DOG_RUN2), DOG_CROUCH, mirror(DOG_CROUCH))):
+        png(f"dog{k}", rows)
+    font()
+
+
+if __name__ == "__main__":
+    main()
