@@ -1,6 +1,7 @@
 build/work/
 build/flock/
 build/game/
+build/manual/
 .venv/
 __pycache__/
 *.pyc

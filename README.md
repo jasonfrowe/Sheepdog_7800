@@ -8,7 +8,14 @@ flocking rules each frame: it stays near the others, goes their way, keeps
 out from under their feet, and runs from the dog. Bark to scatter them;
 crouch to creep up without a fuss.
 
-![The field: the flock, the dog and the pen](docs/sheepdog_field.png)
+[![The field: the flock, the dog and the pen. Click to play it in your browser](docs/sheepdog_field.png)](https://jasonfrowe.github.io/Sheepdog_7800/)
+
+**[▶ Play it in your browser](https://jasonfrowe.github.io/Sheepdog_7800/)**
+(keyboard or gamepad: the arrows, [Z] and [X]), from the main branch as it
+grows. It runs in [js7800_astrocart](https://github.com/jasonfrowe/js7800_astrocart),
+an Atari 7800 emulator with the AstroCart's math unit.
+
+**[The manual](docs/manual/Sheepdog_Manual_5x7.pdf)** (a 5 x 7 inch booklet).
 
 **Status:** prototype, step 2. The title, then one field and its pen: pen
 all 24, against the clock. The gate shuts behind the last one and the clock
@@ -44,6 +51,7 @@ tools/build.sh       # -> build/sheepdog.a78 (math unit header set)
 tools/test_flock.sh  # the flock in set scenes, headless (the a7800 fork)
 tools/test_game.sh   # the game's flow: title, play, penned, time up, reset
 tools/play.sh        # run it in the a7800 fork
+tools/make_manual.py [--shots]  # the manual's images (--shots: the screenshots again) and its PDF
 ```
 
 `tools/play.sh` runs `~/Software/a7800/mame64` (set `A7800` for another
@@ -63,6 +71,8 @@ branch has the math unit and its trig block.
 | `tools/test_flock.sh`, `tools/emu/flocktest.lua` | Headless test: the flock in set scenes; the frame rate and budget |
 | `tools/test_game.sh`, `tools/emu/gametest.lua` | Headless test: the game's flow and its music |
 | `docs/DESIGN.md` | The design: the decisions, how it draws, the open questions |
+| `docs/manual/` | The manual: `manual.html` (a 5 x 7 inch booklet), its images (`img/`) and its PDF |
+| `tools/make_manual.py`, `tools/emu/manualshots.lua` | The manual's screenshots (headless, each scene set up in RAM), its images and its PDF (Google Chrome prints it) |
 | `docs/MATHUNIT.md` | The AstroCart math unit (version 2), for reference |
 | `tools/build.sh`, `tools/play.sh` | Build and run |
 | `tools/a78header.py` | Finishes the .a78 header: the math unit, two POKEYs |
