@@ -1,7 +1,7 @@
 # Sheepdog 7800: design
 
-You're a border collie herding a flock across hill farms into pens:
-through gates, over bridges, away from cliffs. Every sheep runs the
+You're a border collie herding a flock across hill farms into pens, past
+hikers, crows and wolves. Every sheep runs the
 flocking rules each frame. It stays near the others, goes their way, keeps
 out from under their feet, and runs from the dog. The flock behaves
 differently every time; it's readable at a glance, and gentle and funny.
@@ -24,19 +24,23 @@ For each sheep it steers, the game:
 - and, every 4 frames, **divides** the flock's summed positions for the
   middle of those not yet penned.
 
-## Decisions (prototype, step 2)
+## Decisions (prototype, step 3)
 
 | | |
 |---|---|
-| **The field** | One screen, 160A (three colours a sprite), 16-line zones. The pen is fences drawn as characters, standing in open field with a lane on its right so the flock can be worked round it. Its gate is a gap in the left fence. |
+| **The field** | One screen, 160A (three colours a sprite), 16-line zones. The pen is the paddock right of a fence down the whole field (drawn as characters), its gate a gap halfway down. Nothing's behind it or round it, so no sheep can get caught there (the old pen stood in the field, and fishing them out from behind it was a chore). |
+| **Five fields** | Picked on the title with the stick, each its own colour, song and best time: 1 meadow (the flock alone), 2 footpath (+ the hiker), 3 hillside (+ the wolf), 4 moor (+ the crow), 5 storm (all, sooner, a faster wolf, and two rams). One new thing a field, so each is learned alone (from the RP6502 version's hazards). |
+| **The hazards** | asm/hazard.asm. Each in the flock's arrays after the dog (mv_hold holds it), away, then coming, staying, leaving. The **hiker** walks to the gate and stands in front of it (6 s); the sheep run from it (28 pixels), so none get in. The **wolf** comes from the left and hunts the middle of the flock still out (this side of the fence) for 12 s: they bolt from it (56 pixels) and bunch. The **crow** flies down and circles 20 pixels round the flock's middle: those under it scatter (24 pixels). A bark within 64 sends one off, or the dog running (not crouched) within 16. The **rams** (sheep 0 and 1, tan) notice the dog only within 14 pixels till it barks, and take no alarm from the others. Each hazard calls as it comes and when it's sent off. |
+| **The pen's safe** | Nothing gets a penned sheep out: the hazards don't frighten it, and it counts only penned sheep as its neighbours, so the flock outside can't draw it (or its alarm) back out through the gate. (The RP6502 version's crow flushed the pen; that undid the player's work, so it's gone.) |
+| **The best times** | One a field, on a SaveKey (asm/save.asm, savekey.asm from Cosmic Arc II): 13 bytes at $7A00, checksummed. No SaveKey: kept till the power's off. The web player keeps them in the browser. |
 | **The flock** | 24 sheep, 8 x 8 sprites: walking, or grazing (head down) when slow; facing their way. |
 | **The dog** | The stick runs (1.25 pixels a frame, eased). Button 1 barks: for 40 frames its reach is 72 pixels, not 40. Button 2 held crouches: slow (0.375), and its reach drops to 24, so it can creep up without scattering them. (7800basic's joy0fire1 is button 1.) |
 | **A sheep's rules** | Neighbours: those within 24 pixels each way, 6 at most. Alarmed (the dog within reach, or a neighbour alarmed: the alarm spreads, a little weaker each time), it wants the middle of its neighbours x 8 (a frightened flock bunches), their velocity, a push out from under their feet (8 - distance, x 24), half its offset to the middle of the flock still out (a straggler comes back), and to run from the dog ((reach - distance) x 8), up to 0.875 pixels a frame. Calm, a quarter of all that, now and then a slow wander, up to 0.19 pixels a frame: it grazes. Within 12 pixels of the field's edge it's pushed off it, as sheep keep off a hedge. |
 | **Penned** | A sheep whose middle is inside the pen's fences. A penned sheep is drawn to the pen's middle, not the flock's: it settles. Until all 24 are in at once the gate stays open, and a sheep can walk back out; then it shuts behind them. |
-| **The game** | The title: the flock grazing, the dog lying by, the best time. Fire starts a field. The clock counts up (not down) and stops when the gate shuts: the score is the time, the best kept (till the power's off). At 5:00 (LIMIT, sheepdog.bas) it stops anyway: time up. Fire goes back to the title; Reset starts a new field, from anywhere. |
-| **The music** | Two POKEYs (or one), the player from Sonar (asm/sound.asm), the songs generated (tools/music.py): the theme on the title; the field, whose voices open a stage every 5 sheep penned (bass and hats, then drums, pad, harmony, and the lead for the last few, a tone higher), each change at the next bar line; a bright one when all are penned; a slow one when time's up. |
+| **The game** | The title: the flock grazing, the dog lying by, the field chosen and its best time. Fire starts it. The clock counts up (not down) and stops when the gate shuts: the score is the time, the field's best saved. At 5:00 (LIMIT, sheepdog.bas) it stops anyway: time up. Fire goes back to the title; Reset starts the field again, from anywhere. |
+| **The music** | Two POKEYs (or one), the player from Sonar (asm/sound.asm), the songs generated (tools/music.py): the theme on the title; a song for each field, whose voices open a stage every 5 sheep penned (bass and hats, then drums, pad, harmony, and the lead for the last few, a tone higher), each change at the next bar line; a bright one when all are penned; a slow one when time's up. The effects on the TIA through the player: the bark, the hazards' calls, the gate's clang. |
 | **Steering** | 2 sheep a frame, in turn (each every 12 frames), turning halfway to what it wants each time; 1 a frame after a frame that ran long. Every sheep moves every frame. |
-| **Fences** | A sheep's (or the dog's) middle can't come within 4 pixels of a fence (only checked near the pen, and not well inside it). It stops, and its velocity on that axis turns back, halved. |
+| **The fence** | A sheep's (or the dog's, or a hazard's) middle can't come within 4 pixels of it, but in the open gate (only checked near it). It stops, and its velocity across turns back, halved. |
 
 ## How it draws
 
@@ -88,6 +92,7 @@ slow frames in 90 seconds.
   It prints the frame budget, section by section.
 - `tools/test_game.sh`: the flow. It checks:
   - the title and its song;
+  - the stick picking the field (and wrapping round);
   - fire to play (the field's song, bass and hats);
   - 12 penned (the song opens up, at a bar line);
   - all 24 (the gate shuts, the clock stops, the best time is kept, and
@@ -95,6 +100,19 @@ slow frames in 90 seconds.
   - back to the title;
   - time up at 5:00, and its song;
   - Reset (a new field).
+- `tools/test_hazards.sh`: each hazard on its field, called in at once:
+  - the hiker reaches the gate and stands there, calling as it comes; a
+    bark sends it off (and is heard), and it's away till the next;
+  - the wolf: the flock alarmed as it comes; the dog running at it sends
+    it off the field;
+  - the crow circles the flock (alarmed under it); a bark sends it off;
+  - the rams: a sheep 20 pixels from the dog is alarmed, a ram isn't; a
+    bark, and it is;
+  - the pen safe: 12 penned, every hazard about for 10 s, none gets out;
+  - the frame rate.
+- `tools/test_save.sh`: two runs on one SaveKey: no best times on a blank
+  one; a field won, its best saved; powered on again, it's loaded and on
+  the title.
 
 How well a person can herd, and how fast, is for playing to judge. An
 earlier bot herder was more trouble than it told.
@@ -114,19 +132,31 @@ creep up and left either.
 
 ## Open questions
 
+- **The hazards' feel.** How soon and how often they come (hz_first,
+  hz_next), how long they stay, how far the sheep run from them, how
+  near a bark sends them off. All tables in asm/hazard.asm.
+- **Speed with everything about.** The storm field with all three hazards
+  out loses about 6% of its frames (the adaptive steering holds it). The
+  hazards' fear (a trig call each, for each steered sheep) and their three
+  plotsprites are the cost.
+
 - **The feel.** Are the flee strength, the reach and the alarm's spread
   right? Does the crouch earn its button? Is the bark too strong?
-- **The time limit.** 5 minutes: right? And should the best time be saved
-  (the AstroCart's save, or a High Score Cart)?
-- **The fields.** Gates to drive through on the way, a bridge, a cliff, wind
-  that drifts the flock, a stubborn ram, lambs that wander, wolves at
-  dusk. Which come first?
-- **Sound.** A bleat that spreads with the alarm; the bark on a POKEY.
-  Do the generated songs suit, or should they be other seeds or styles?
+- **The time limit.** 5 minutes: right for every field?
+- **The SaveKey address.** $7A00-$7A0C, still to be reserved in AtariAge's
+  list.
+- **More fields.** Gates to drive through on the way, a bridge, a cliff,
+  wind that drifts the flock, lambs that wander.
+- **Sound.** A bleat that spreads with the alarm. Do the generated songs
+  suit, or should they be other seeds or styles?
 
 ## Plan
 
 1. **Prototype, step 1:** the field, the pen, the flock, the dog.
-2. **Step 2** (this): the drift fixed; the title, the clock and the best
+2. **Step 2:** the drift fixed; the title, the clock and the best
    time, the gate shutting, time up, Reset; the music.
-3. Then a second field, and the open questions.
+3. **Step 3** (this): the paddock (no lane behind the pen); five fields
+   picked on the title, with the hiker, the wolf, the crow and the rams
+   (from the RP6502 version); best times saved on a SaveKey; a song for
+   each field; the effects.
+4. Then tuning the hazards by playing, and the open questions.

@@ -1,13 +1,16 @@
 -- Screenshots for the manual (tools/make_manual.py --shots), headless: a
 -- fresh field; a bark scattering the flock; the dog crouched, creeping up
 -- on it; the flock driven in at the gate; all penned, the gate shut; the
--- title, with the best time; time up. The scenes are set up in RAM (as
+-- title, with the best time; time up; then each hazard on its field (the
+-- hiker at the gate, the wolf, the crow over the flock) and the storm,
+-- with the rams. The scenes are set up in RAM (as
 -- tools/emu/flocktest.lua and gametest.lua do), and the emulation is
 -- deterministic, so they're always the same pictures. Snapshots are named
 -- (field.png, bark.png ...) in -snapshot_directory; prints "done".
 -- RAM: gstate $E8; asm/flock.asm's fl_xh $6020, fl_yh $6060, the
 -- velocities $6080-$60FF, fl_al $6120, fl_in $6140, the dog (index 24)
--- $6038 / $6078, mins $6214, secs $6215.
+-- $6038 / $6078, mins $6214, secs $6215; field $EB; asm/hazard.asm's
+-- hz_st $6270 (3), hz_t $6273 (3).
 local fields = {}
 for tag, port in pairs(manager:machine():ioport().ports) do
   for name, field in pairs(port.fields) do fields[name] = field end
@@ -29,9 +32,17 @@ local function block(mm, x, y)
 end
 -- all 24 in the pen
 local function pen(mm)
-  for i = 0, 23 do put(mm, i, 104 + (i % 5) * 6, 64 + (i // 5) * 12) end
+  for i = 0, 23 do put(mm, i, 116 + (i % 5) * 6, 64 + (i // 5) * 12) end
 end
 local function clock(mm, mins, secs) mm:write_u8(0x6214, mins); mm:write_u8(0x6215, secs) end
+local function st(mm, k) return mm:read_u8(0x6270 + k) end
+-- a new field (0-4), with Reset; hazard k called in (the others kept away)
+local function start(mm, held, dt, fld, k)
+  if dt == 1 then mm:write_u8(0xEB, fld) end
+  if dt >= 2 and dt < 6 then held["Reset"] = true end
+  if dt == 20 then for j = 0, 2 do mm:write_u8(0x6273 + j, j == k and 0 or 250) end end
+end
+local s = {}
 
 local f, t0, si = 0, 0, 1
 local steps = {
@@ -41,14 +52,14 @@ local steps = {
     return dt == 80
   end,
   function(dt, held, mm) -- the dog runs in from the right and barks
-    if dt == 1 then block(mm, 34, 72); dog(mm, 112, 86) end
+    if dt == 1 then block(mm, 34, 72); dog(mm, 96, 86) end
     if dt > 2 and dt < 40 then held["P1 Left"] = true end
     if dt >= 12 and dt < 16 then held["P1 Button 1"] = true end
     if dt == 34 then shot("bark") end
     return dt == 40
   end,
   function(dt, held, mm) -- crouched, it creeps up on a calm flock
-    if dt == 1 then block(mm, 34, 72); dog(mm, 120, 92) end
+    if dt == 1 then block(mm, 34, 72); dog(mm, 100, 92) end
     if dt > 2 and dt < 120 then held["P1 Left"] = true; held["P1 Button 2"] = true end
     if dt == 116 then shot("crouch") end
     return dt == 120
@@ -73,11 +84,13 @@ local steps = {
     if dt == 330 then shot("drive") end
     return dt == 340
   end,
-  function(dt, held, mm) -- all penned: the gate shuts
-    if dt == 1 then clock(mm, 1, 47) end
-    if dt < 30 then pen(mm); dog(mm, 76, 100) end
-    if dt == 150 then shot("won") end
-    return dt == 160
+  function(dt, held, mm) -- a fresh field (Reset), then all penned at 1:47: the gate shuts
+    if dt >= 2 and dt < 6 then held["Reset"] = true end
+    -- (the drive's best forgotten: the meadow's best will be this)
+    if dt == 30 then clock(mm, 1, 47); mm:write_u8(0x6430, 0xFF) end
+    if dt >= 30 and dt < 60 then pen(mm); dog(mm, 76, 100) end
+    if dt == 180 then shot("won") end
+    return dt == 190
   end,
   function(dt, held, mm) -- fire: the title, with the best time
     if dt > 4 and dt < 8 then held["P1 Button 1"] = true end
@@ -90,6 +103,33 @@ local steps = {
     if dt == 600 then clock(mm, 4, 59) end
     if dt == 720 then shot("timeup") end
     return dt == 730
+  end,
+  function(dt, held, mm) -- the footpath: the hiker at the gate
+    start(mm, held, dt, 1, 0)
+    if dt == 20 then block(mm, 24, 110); dog(mm, 10, 40) end
+    if not s.at and st(mm, 0) == 2 then s.at = dt end
+    if s.at and dt == s.at + 40 then shot("hiker"); s = {}; return true end
+  end,
+  function(dt, held, mm) -- the hillside: the wolf at the flock
+    start(mm, held, dt, 2, 1)
+    if dt == 20 then block(mm, 50, 80); dog(mm, 90, 170) end
+    if dt == 64 then shot("wolf"); return true end
+  end,
+  function(dt, held, mm) -- the moor: the crow round the flock
+    start(mm, held, dt, 3, 2)
+    if dt == 20 then block(mm, 40, 100); dog(mm, 8, 180) end
+    if not s.round and st(mm, 2) == 2 then s.round = dt end
+    if s.round and dt == s.round + 24 then shot("crow"); s = {}; return true end
+  end,
+  function(dt, held, mm) -- the storm: the rams (tan), half the flock in
+    start(mm, held, dt, 4, 0)
+    if dt == 20 then
+      block(mm, 20, 120)
+      for i = 12, 23 do put(mm, i, 116 + (i % 4) * 8, 60 + ((i - 12) // 4) * 16) end
+      dog(mm, 60, 40)
+    end
+    if not s.at and st(mm, 0) == 2 then s.at = dt end
+    if s.at and dt == s.at + 30 then shot("storm"); s = {}; return true end
   end,
 }
 
@@ -105,6 +145,6 @@ emu.register_frame_done(function()
     t0 = f
   end
   for name, field in pairs(fields) do
-    if name:match("^P1 ") then field:set_value(held[name] and 1 or 0) end
+    if name:match("^P1 ") or name == "Reset" then field:set_value(held[name] and 1 or 0) end
   end
 end)

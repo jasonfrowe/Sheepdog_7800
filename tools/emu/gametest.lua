@@ -1,4 +1,5 @@
--- The game's flow, headless (tools/test_game.sh): the title (its song),
+-- The game's flow, headless (tools/test_game.sh): the title (its song;
+-- right picks the next field, left wraps round to the last and back),
 -- fire to play (the field's song, its first voices); 12 sheep put in the
 -- pen (the field's song opens up, at a bar line); all 24 (the gate shuts,
 -- all penned, the won song, the time kept as the best; the dog put in the
@@ -6,8 +7,8 @@
 -- fire to play, the clock put at 4:59 (time up at 5:00, its song); reset
 -- (a new game, the clock at 0). Prints each check; "result <failed>".
 -- Screenshots at each.
--- RAM: gstate $E8, bestm $EB, bests $EC, besthas $EE (7800basic's
--- variables, sheepdog.bas); asm/flock.asm's: fl_xh $6020, fl_yh $6060, the
+-- RAM: gstate $E8, field $EB (7800basic's variables, sheepdog.bas); the
+-- best times (asm/save.asm) sv_min $6430, sv_sec $6438, a field each; asm/flock.asm's: fl_xh $6020, fl_yh $6060, the
 -- dog $6038 / $6078, fl_pen $6210, mins $6214, secs $6215, fl_gate $6219;
 -- asm/sound.asm's: mus_on $7100, mus_mask $7102, mus_cur $7183,
 -- mus_pmask $7186.
@@ -17,7 +18,7 @@ for tag, port in pairs(manager:machine():ioport().ports) do
 end
 local function m() return manager:machine().devices[":maincpu"].spaces["program"] end
 local function snap() manager:machine().screens[":screen"]:snapshot() end
-local MUS_TITLE, MUS_FIELD, MUS_WON, MUS_OVER = 0, 1, 2, 3
+local MUS_TITLE, MUS_WON, MUS_OVER, MUS_FIELD = 0, 1, 2, 3   -- (gen/sfx.asm)
 
 local failed = 0
 local function check(name, ok, what)
@@ -29,9 +30,9 @@ local function put(mm, i, x, y)
   mm:write_u8(0x6040 + i, 0); mm:write_u8(0x6060 + i, y)
   for a = 0x6080, 0x60E0, 0x20 do mm:write_u8(a + i, 0) end
 end
--- sheep 0 to n-1 in the pen (a sprite's top-left: x 104-128, y 64-124)
+-- sheep 0 to n-1 in the paddock (a sprite's top-left: x 116-140, y 64-124)
 local function pen(mm, n)
-  for i = 0, n - 1 do put(mm, i, 104 + (i % 5) * 6, 64 + (i // 5) * 12) end
+  for i = 0, n - 1 do put(mm, i, 116 + (i % 5) * 6, 64 + (i // 5) * 12) end
 end
 local function song(mm) return mm:read_u8(0x7183), mm:read_u8(0x7100) end
 
@@ -43,6 +44,19 @@ local steps = {
       local s, on = song(mm)
       check("title", mm:read_u8(0xE8) == 0 and s == MUS_TITLE and on == 1, string.format("state %d, song %d, on %d", mm:read_u8(0xE8), s, on))
       snap()
+      return true
+    end
+  end,
+  function(dt, held, mm) -- the stick picks the field: right, left, left (5), right (1)
+    if dt >= 10 and dt < 14 then held["P1 Right"] = true end
+    if dt == 30 then st.f1 = mm:read_u8(0xEB) end
+    if dt >= 40 and dt < 44 then held["P1 Left"] = true end
+    if dt >= 60 and dt < 64 then held["P1 Left"] = true end
+    if dt == 80 then st.f2 = mm:read_u8(0xEB); snap() end
+    if dt >= 90 and dt < 94 then held["P1 Right"] = true end
+    if dt == 120 then
+      local f3 = mm:read_u8(0xEB)
+      check("fields", st.f1 == 1 and st.f2 == 4 and f3 == 0, string.format("right %d, left left %d, right %d", st.f1, st.f2, f3))
       return true
     end
   end,
@@ -73,8 +87,8 @@ local steps = {
       st.m, st.s = mm:read_u8(0x6214), mm:read_u8(0x6215)
       check("won", mm:read_u8(0xE8) == 2 and mm:read_u8(0x6219) == 1 and s == MUS_WON,
         string.format("state %d, gate %d, song %d, time %d:%02d", mm:read_u8(0xE8), mm:read_u8(0x6219), s, st.m, st.s))
-      check("best", mm:read_u8(0xEE) == 1 and mm:read_u8(0xEB) == st.m and mm:read_u8(0xEC) == st.s,
-        string.format("best %d:%02d", mm:read_u8(0xEB), mm:read_u8(0xEC)))
+      check("best", mm:read_u8(0x6430) == st.m and mm:read_u8(0x6438) == st.s and mm:read_u8(0x6431) == 0xFF,
+        string.format("field 1's best %d:%02d, field 2's minutes $%02X", mm:read_u8(0x6430), mm:read_u8(0x6438), mm:read_u8(0x6431)))
       snap()
     end
     -- the dog among them, in the pen: they scatter, but none gets out

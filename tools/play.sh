@@ -10,4 +10,4 @@ if [ ! -f "$ROM" ]; then
     "$ROOT/tools/build.sh"
 fi
 
-exec "$EMU" a7800 -cart "$ROM" -nomouse "$@"
+exec "$EMU" a7800 -cart "$ROM" -joy2 savekey -nomouse "$@"

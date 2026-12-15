@@ -36,7 +36,11 @@ TOP = 27
 # shadow), P2 the dog (coat, white, tongue)
 WHITE, BLACK, GREY, TONGUE = (239, 239, 239), (0, 0, 0), (147, 147, 147), (147, 57, 0)
 SHEEP, DOG = (WHITE, BLACK, GREY), (BLACK, WHITE, TONGUE)
-SHOTS = ["title", "field", "bark", "crouch", "drive", "won", "timeup"]
+GOLD, TAN = (219, 209, 98), (162, 109, 0)
+RAM, CROW = (GOLD, BLACK, TAN), (BLACK, GREY, GOLD)
+WOLF = ((118, 118, 118), (51, 51, 51), (175, 175, 175))
+HIKER = ((147, 44, 71), (251, 180, 145), (45, 86, 189))
+SHOTS = ["title", "field", "bark", "crouch", "drive", "won", "timeup", "hiker", "wolf", "crow", "storm"]
 
 
 def png_read(path):
@@ -134,12 +138,16 @@ def images():
     for n in SHOTS:
         crop(n)
     crop("field", (0, 0, 320, 16), "hud", 2)               # the status line
-    crop("won", (176, 40, 300, 152), "pen_zoom", 2)         # the pen, shut
-    crop("drive", (176, 40, 300, 152), "gate_zoom", 2)      # the pen, open
+    crop("won", (150, 40, 300, 150), "pen_zoom", 2)         # the gate, shut
+    crop("drive", (150, 40, 300, 150), "gate_zoom", 2)      # the gate, open
     sprite("spr_sheep", "sheep0", SHEEP)
     sprite("spr_graze", "sheep1", SHEEP)
     sprite("spr_dog", "dog0", DOG)
     sprite("spr_crouch", "dog4", DOG)
+    sprite("spr_ram", "ram0", RAM)
+    sprite("spr_wolf", "wolf0", WOLF)
+    sprite("spr_crow", "crow0", CROW)
+    sprite("spr_hiker", "hiker4", HIKER)
 
 
 def pdf():

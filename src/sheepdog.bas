@@ -44,6 +44,9 @@
  bank 8
  inline flock.asm
  inline game.asm
+ inline hazard.asm
+ inline savekey.asm
+ inline save.asm
 
 start
  dim tmp = a
@@ -51,10 +54,10 @@ start
  dim gstate = c
  dim fireheld = d
  dim resetheld = e
- dim bestm = f
- dim bests = g
- dim barkv = h
- dim besthas = i
+ dim field = f
+ dim stickheld = g
+ dim spare = h
+ dim stick = i
  dim stage = j
 
  rem ** asm/flock.asm's RAM
@@ -68,7 +71,26 @@ start
  dim mins = $6214
  dim secs = $6215
  dim gate = $6219
+ dim hzev = $6285
+ rem ** asm/hazard.asm's: the hiker, the wolf and the crow (their states:
+ rem ** 0 away), in the flock's arrays after the dog
+ dim hkst = $6270
+ dim wfst = $6271
+ dim crst = $6272
+ dim hkx = $6039
+ dim hky = $6079
+ dim hkf = $6119
+ dim wfx = $603A
+ dim wfy = $607A
+ dim wff = $611A
+ dim crx = $603B
+ dim cry = $607B
+ dim crf = $611B
  dim hud = $6300
+ dim hud2 = $6314
+ rem ** asm/save.asm's: the best times, a field each ($FF minutes: none)
+ dim bestmin = $6430
+ dim bestsec = $6438
  dim lastt = $6218
  dim markb = $6401
  dim markc = $6402
@@ -99,10 +121,16 @@ end
  P1C1 = $0F : P1C2 = $00 : P1C3 = $08
  P2C1 = $00 : P2C2 = $0F : P2C3 = $34
  P3C1 = $F8 : P3C2 = $F3 : P3C3 = $F5
- P4C1 = $1C
- besthas = 0
+ P4C1 = $1C : P4C2 = $00 : P4C3 = $26
+ rem ** P4 is the rams' too (horns, face, tan wool); P5 the wolf (grey,
+ rem ** dark, pale), P6 the hiker (red, skin, jeans), P7 the crow
+ P5C1 = $06 : P5C2 = $02 : P5C3 = $0A
+ P6C1 = $44 : P6C2 = $3C : P6C3 = $84
+ P7C1 = $00 : P7C2 = $08 : P7C3 = $1C
+ field = 0
  asm
  jsr mus_boot
+ jsr sv_load
 end
 
  rem =====================================================================
@@ -113,16 +141,10 @@ title
  asm
  lda #56
  jsr fl_init_at
+ jsr hz_off
 end
  gstate = 0 : frm = 0
- doublebuffer off
- clearscreen
- plotchars 'S H E E P D O G' 4 20 1
- plotchars 'HERD THEM HOME' 0 24 3
- if besthas then gosub besttext : plotchars hud 0 0 11 20
- drawscreen
- doublebuffer on
- savescreen
+ gosub titlescreen
  musmask = $3F : mustrans = 0
  asm
  lda #MUS_TITLE
@@ -130,30 +152,57 @@ end
 end
  goto main
 
+ rem ** the title's screen: the name, the field chosen (the stick picks
+ rem ** it) and its best time, in its colours
+titlescreen
+ BACKGRND = fieldbg[field]
+ doublebuffer off
+ clearscreen
+ plotchars 'S H E E P D O G' 4 20 1
+ plotchars 'HERD THEM HOME' 0 24 3
+ asm
+ lda field
+ jsr fl_title
+end
+ plotchars hud 0 0 10 20
+ plotchars hud2 0 0 11 20
+ drawscreen
+ doublebuffer on
+ savescreen
+ return
+
  rem =====================================================================
  rem ** A new game: the flock and the dog put out, the clock at 0
  rem =====================================================================
 newgame
  asm
  jsr fl_init
+ lda field
+ jsr hz_init
 end
+ BACKGRND = fieldbg[field]
  gstate = 1 : frm = 0 : secs = 0 : mins = 0 : stage = 255
  gosub fieldscreen
  goto main
 
- rem ** the field's screen: the pen (chars 12-17, rows 3-8; its gate rows
- rem ** 5-6 on the left, open or shut)
+ rem ** the field's screen: the paddock's fence down the field (char 13,
+ rem ** rows 1-11), its gate rows 5-6, open or shut
 fieldscreen
  doublebuffer off
  clearscreen
- plotchars 'daaaae' 3 96 3
- plotchars 'c    c' 3 96 4
- if gate then plotchars 'c    c' 3 96 5 : plotchars 'c    c' 3 96 6 : goto fieldscreen2
- plotchars '     c' 3 96 5
- plotchars '     c' 3 96 6
+ plotchars 'c' 3 104 1
+ plotchars 'c' 3 104 2
+ plotchars 'c' 3 104 3
+ plotchars 'c' 3 104 4
+ if !gate then goto fieldscreen2
+ plotchars 'c' 3 104 5
+ plotchars 'c' 3 104 6
 fieldscreen2
- plotchars 'c    c' 3 96 7
- plotchars 'faaaag' 3 96 8
+ plotchars 'c' 3 104 7
+ plotchars 'c' 3 104 8
+ plotchars 'c' 3 104 9
+ plotchars 'c' 3 104 10
+ plotchars 'c' 3 104 11
  drawscreen
  doublebuffer on
  savescreen
@@ -173,14 +222,28 @@ end
  rem ** (7800basic's joy0fire1 is button 1, joy0fire0 button 2)
  tmp = 0
  if joy0fire1 then tmp = 1
- if gstate = 0 then dgjoy = $F0 : dgb2 = 1 : goto input2
+ if gstate > 0 then goto input1
+ rem ** the title: left and right pick the field
+ dgjoy = $F0 : dgb2 = 1
+ stick = 0
+ if joy0left then stick = 255
+ if joy0right then stick = 1
+ if !stick then stickheld = 0 : goto input2
+ if stickheld then goto input2
+ stickheld = 1
+ field = field + stick
+ if field = 255 then field = 4
+ if field = 5 then field = 0
+ gosub titlescreen
+ goto clock
+input1
  dgjoy = SWCHA
  dgb2 = 0
  if joy0fire0 then dgb2 = 1
 input2
  if !tmp || fireheld then goto input3
  if gstate = 0 then fireheld = 1 : goto newgame
- if gstate = 1 then dgb1 = 1 : barkv = 15
+ if gstate = 1 then dgb1 = 1 : gosub barksound
  if gstate > 1 then fireheld = 1 : goto title
 input3
  fireheld = tmp
@@ -193,6 +256,9 @@ end
  jsr fl_plot
 end
  plotsprite dog0 2 dgx dgy dgf
+ if hkst then plotsprite hiker0 6 hkx hky hkf
+ if wfst then plotsprite wolf0 5 wfx wfy wff
+ if crst then plotsprite crow0 7 crx cry crf
  marke = INTIM
 
  frm = frm + 1
@@ -202,12 +268,11 @@ end
  jsr fl_hud
 end
  plotchars hud 0 0 0 20
- if gstate = 2 then plotchars 'ALL PENNED!' 4 36 11
- if gstate = 3 then plotchars 'TIME UP!' 4 48 11
+ if gstate = 2 then plotchars 'ALL PENNED!' 4 8 11
+ if gstate = 3 then plotchars 'TIME UP!' 4 20 11
 
- rem ** a bark: a falling yelp on the TIA
- AUDV0 = 0
- if barkv then barkv = barkv - 1 : AUDC0 = 7 : tmp = 4 + barkv / 2 : AUDF0 = tmp : AUDV0 = 8
+ rem ** a hazard's call (asm/hazard.asm)
+ if hzev then tmp = hzev : hzev = 0 : gosub sound
 
  if gstate <> 1 then goto clock
  rem ** all penned: the gate shuts, the clock stops
@@ -237,13 +302,22 @@ clock
 allin
  gate = 1 : gstate = 2
  gosub fieldscreen
- rem ** the best time
- if !besthas then goto newbest
- if mins < bestm then goto newbest
- if mins > bestm then goto allin2
- if secs >= bests then goto allin2
+ asm
+ lda #SFX_GATE
+ jsr sfx_call
+end
+ rem ** the field's best time: kept, and saved (asm/save.asm)
+ tmp = bestmin[field]
+ if tmp = 255 then goto newbest
+ if mins < tmp then goto newbest
+ if mins > tmp then goto allin2
+ tmp = bestsec[field]
+ if secs >= tmp then goto allin2
 newbest
- bestm = mins : bests = secs : besthas = 1
+ bestmin[field] = mins : bestsec[field] = secs
+ asm
+ jsr sv_save
+end
 allin2
  musmask = $3F : mustrans = 0
  asm
@@ -271,19 +345,33 @@ fieldmusic
  stage = tmp
  musmask = fieldmask[tmp] : mustrans = fieldkey[tmp]
  asm
- lda #MUS_FIELD
+ lda field
+ clc
+ adc #MUS_FIELD
  jsr mus_call
 end
  return
 
- rem ** the best time into the status line's text: "BEST mm:ss"
-besttext
+ rem ** effect tmp (gen/sfx.asm's SFX_*), on the TIA; the bark. (In
+ rem ** 7800basic an asm symbol is an address: SFX_* are loaded in asm.)
+sound
  asm
- lda bestm
- ldx bests
- jsr fl_best
+ lda tmp
+ jsr sfx_call
 end
  return
+barksound
+ asm
+ lda #SFX_BARK
+ jsr sfx_call
+end
+ return
+
+ rem ** the fields' colours: 1 meadow, 2 footpath, 3 hillside, 4 moor,
+ rem ** 5 storm
+ data fieldbg
+ $C4, $D4, $B4, $E4, $A2
+end
 
  rem ** none penned: bass and hats (a trot); then the drums, the pad, the
  rem ** harmony; the lead for the last few (one POKEY: bass, then bass and
@@ -323,9 +411,26 @@ end
  incgraphic gfx/sheep1.png 160A 0 1 2 3
  incgraphic gfx/sheep2.png 160A 0 1 2 3
  incgraphic gfx/sheep3.png 160A 0 1 2 3
+ incgraphic gfx/ram0.png 160A 0 1 2 3
+ incgraphic gfx/ram1.png 160A 0 1 2 3
+ incgraphic gfx/ram2.png 160A 0 1 2 3
+ incgraphic gfx/ram3.png 160A 0 1 2 3
  incgraphic gfx/dog0.png 160A 0 1 2 3
  incgraphic gfx/dog1.png 160A 0 1 2 3
  incgraphic gfx/dog2.png 160A 0 1 2 3
  incgraphic gfx/dog3.png 160A 0 1 2 3
  incgraphic gfx/dog4.png 160A 0 1 2 3
  incgraphic gfx/dog5.png 160A 0 1 2 3
+ incgraphic gfx/wolf0.png 160A 0 1 2 3
+ incgraphic gfx/wolf1.png 160A 0 1 2 3
+ incgraphic gfx/wolf2.png 160A 0 1 2 3
+ incgraphic gfx/wolf3.png 160A 0 1 2 3
+ incgraphic gfx/crow0.png 160A 0 1 2 3
+ incgraphic gfx/crow1.png 160A 0 1 2 3
+ incgraphic gfx/crow2.png 160A 0 1 2 3
+ incgraphic gfx/crow3.png 160A 0 1 2 3
+ incgraphic gfx/hiker0.png 160A 0 1 2 3
+ incgraphic gfx/hiker1.png 160A 0 1 2 3
+ incgraphic gfx/hiker2.png 160A 0 1 2 3
+ incgraphic gfx/hiker3.png 160A 0 1 2 3
+ incgraphic gfx/hiker4.png 160A 0 1 2 3

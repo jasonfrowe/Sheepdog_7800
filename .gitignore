@@ -17,3 +17,5 @@ src/a78info.cfg
 
 cfg/
 snap/
+build/hazards/
+build/save/

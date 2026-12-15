@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Sheepdog — Game Manual (Atari 7800)</title>
 <!--
-  12-page 5 x 7 inch pocket booklet for Sheepdog (Atari 7800 + AstroCart),
+  16-page 5 x 7 inch pocket booklet for Sheepdog (Atari 7800 + AstroCart),
   laid out like Sonar's and Cosmic Arc II's. tools/make_manual.py makes its
   images and docs/manual/Sheepdog_Manual_5x7.pdf.
 -->
@@ -138,6 +138,12 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
 .log td { height: 2.0em; }
 .log th:nth-child(1) { width: 22%; } .log th:nth-child(2) { width: 18%; }
 
+/* Ruled notes */
+.lines { margin-top: 0.5em; }
+.lines div { border-bottom: 0.06em solid #cfcbbb; height: 1.78em; }
+.fields td:first-child { font-family: Futura, "Avenir Next", sans-serif; font-weight: 700; white-space: nowrap; }
+.swatch { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 0.15em; vertical-align: -0.1em; margin-right: 0.3em; border: 0.06em solid #333; }
+
 /* Back Cover */
 .back { background: var(--hill); color: #eef3e2; }
 .back h2 { color: var(--gold); }
@@ -159,8 +165,8 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
     <div class="title-sub">Herd Them Home</div>
   </div>
   <div class="tagline">Twenty-four sheep. One dog. Every sheep has a mind of its own.</div>
-  <img class="art" src="img/drive.png" alt="The flock driven in at the pen's gate">
-  <img class="art" src="img/won.png" alt="All penned" style="border-top:0">
+  <img class="art" src="img/drive.png" alt="The flock driven in at the gate">
+  <img class="art" src="img/storm.png" alt="The storm field: the hiker, the rams" style="border-top:0">
   <div class="foot"><b>Game Manual</b> &nbsp;&middot;&nbsp; 1 Player &nbsp;&middot;&nbsp; Two-Button Joystick</div>
 </section>
 
@@ -176,14 +182,18 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
     <li><span>The Flock</span><span class="dots"></span><span>7</span></li>
     <li><span>The Dog</span><span class="dots"></span><span>8</span></li>
     <li><span>Penning</span><span class="dots"></span><span>9</span></li>
-    <li><span>Shepherd's Strategy Guide</span><span class="dots"></span><span>10</span></li>
-    <li><span>Best Times</span><span class="dots"></span><span>11</span></li>
+    <li><span>The Fields</span><span class="dots"></span><span>10</span></li>
+    <li><span>The Hiker &amp; the Crow</span><span class="dots"></span><span>11</span></li>
+    <li><span>The Wolf &amp; the Rams</span><span class="dots"></span><span>12</span></li>
+    <li><span>Shepherd's Strategy Guide</span><span class="dots"></span><span>13</span></li>
+    <li><span>Best Times</span><span class="dots"></span><span>14</span></li>
+    <li><span>Notes</span><span class="dots"></span><span>15</span></li>
   </ul>
   <div class="note" style="margin-top:0.75em">
     <b>The AstroCart:</b> Sheepdog needs an <b>AstroCart</b> cartridge: its math unit works out where every sheep wants to go, dozens of sums a frame, and its two POKEY chips play the music. On another cartridge the game says so and stops.
   </div>
   <div class="note">
-    <b>In development:</b> this is the first field. More are to come: gates to drive through on the way, a bridge, a stubborn ram.
+    <b>A SaveKey</b> in the right-hand port keeps your best time on each field. Without one, they last until the console is switched off.
   </div>
   <div class="folio">2</div>
 </section>
@@ -192,11 +202,11 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
 <section class="page">
   <h2>Home Before Dark</h2>
   <div class="stripes"><i></i><i></i><i></i></div>
-  <p>Up on the hill farm, the flock has spent the day on the top field, and the shepherd wants them in. That's your job. You're the farm's <b>border collie</b>: quick, low to the ground, and the only one the sheep will listen to.</p>
-  <img class="shot sm" src="img/field.png" alt="The field">
-  <div class="cap">The top field: the flock grazing, the dog in the corner, the pen waiting.</div>
+  <p>Up on the hill farm, the flock is spread over the fields, and the shepherd wants them in. That's your job. You're the farm's <b>border collie</b>: quick, low to the ground, and the only one the sheep will listen to.</p>
+  <img class="shot sm" src="img/field.png" alt="The meadow">
+  <div class="cap">The meadow: the flock grazing, the dog in the corner, the paddock on the right.</div>
   <p>Sheep don't take orders. <b>Each one thinks for itself</b>: it keeps near the others, follows where they go, steps out from under their feet, and gets away from the dog. Push too hard and they scatter; come in too wide and they drift off to graze.</p>
-  <p>Bring all <b>twenty-four</b> into the pen, as quickly as you can. The gate shuts behind the last one.</p>
+  <p>Bring all <b>twenty-four</b> through the gate into the paddock, as quickly as you can. And the farther fields have more than sheep in them: a hiker who stands in the gateway, a crow, a wolf, and two rams who won't be hurried.</p>
   <div class="folio">3</div>
 </section>
 
@@ -204,16 +214,19 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
 <section class="page">
   <h2>Getting Started</h2>
   <div class="stripes"><i></i><i></i><i></i></div>
-  <p>Plug a <b>two-button joystick</b> into the left port and switch on. On the title the flock is grazing and the dog is lying by, waiting. Press <b>button 1</b> to start.</p>
+  <p>Plug a <b>two-button joystick</b> into the left port (and a SaveKey into the right, if you have one) and switch on. On the title the flock is grazing and the dog is lying by, waiting.</p>
   <img class="shot sm" src="img/title.png" alt="The title screen">
-  <div class="cap">The title, with the best time so far.</div>
+  <div class="cap">The title: the field chosen, and its best time.</div>
+  <ul>
+    <li>Push the joystick <b>left</b> or <b>right</b> to choose one of the <b>five fields</b> (page 10). The screen takes on the field's colours, and its best time shows underneath.</li>
+    <li>Press <b>button 1</b> to start.</li>
+  </ul>
   <h3>The Clock</h3>
   <p>The clock starts at <b>00:00</b> and counts up. Your score is the time it takes to pen all 24: the lower, the better.</p>
   <ul>
-    <li><b>BEST</b> on the title is your quickest field since the console was switched on.</li>
+    <li>Each field keeps its own <b>BEST</b> time, saved on a SaveKey.</li>
     <li>At <b>05:00</b> the clock stops: <b>TIME UP!</b> The field is over.</li>
-    <li>When the field's over, press button 1 to go back to the title.</li>
-    <li>Press <b>Reset</b> at any time for a new field.</li>
+    <li>When the field's over, press button 1 to go back to the title. Press <b>Reset</b> at any time for the field again.</li>
   </ul>
   <div class="folio">4</div>
 </section>
@@ -225,17 +238,17 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
   <p>You steer the dog with the joystick, and the buttons change how the sheep see it. <b>Button 1</b> is fire (the button a one-button joystick has); <b>button 2</b> is the other.</p>
   <div class="keys">
     <div class="key">Joystick</div><div><b>Run.</b> The dog runs in all eight directions, faster than any sheep. It eases into a run and to a stop.</div>
-    <div class="key a">Button 1</div><div><b>Bark.</b> For a moment the sheep run from the dog from much farther off (page 8).</div>
+    <div class="key a">Button 1</div><div><b>Bark.</b> For a moment the sheep run from the dog from much farther off, and it sends the hiker, the crow or the wolf packing (page 8).</div>
     <div class="key b">Button 2</div><div><b>Crouch</b>, while held. The dog creeps, slowly, and the sheep hardly notice it until it's close (page 8).</div>
-    <div class="key st">Reset</div><div>A new field, from anywhere.</div>
+    <div class="key st">Reset</div><div>The field again, from the start.</div>
   </div>
   <h3>On the Title</h3>
   <div class="keys">
-    <div class="key a">Button 1</div><div>Start a field.</div>
-    <div class="key st">Reset</div><div>Start a field.</div>
+    <div class="key">Left / Right</div><div>Choose the field.</div>
+    <div class="key a">Button 1</div><div>Start.</div>
   </div>
   <div class="tip">
-    <b>In a browser:</b> the arrow keys run, <b>Z</b> barks, and holding <b>X</b> crouches. <b>F3</b> is Reset.
+    <b>In a browser:</b> the arrow keys run, <b>Z</b> barks, and holding <b>X</b> crouches. <b>F3</b> is Reset. Your best times are kept in the browser, as on a SaveKey.
   </div>
   <div class="folio">5</div>
 </section>
@@ -244,7 +257,7 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
 <section class="page">
   <h2>The Screen</h2>
   <div class="stripes"><i></i><i></i><i></i></div>
-  <p>The whole field is on one screen: the flock, the dog, and the <b>pen</b>, standing out in the grass with room to work round it.</p>
+  <p>The whole field is on one screen. A fence runs down it from top to bottom: to its right is the <b>paddock</b>, where the sheep go.</p>
   <p>Along the top, the <b>status line</b>:</p>
   <div class="hud">
     <img src="img/hud.png" alt="The status line">
@@ -252,21 +265,21 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
     <span class="tag" style="left:88%">2</span>
   </div>
   <div class="legend">
-    <div class="n">1</div><div><b>Penned</b>: the sheep in the pen now, of the 24.</div>
+    <div class="n">1</div><div><b>Penned</b>: the sheep in the paddock now, of the 24.</div>
     <div class="n">2</div><div><b>The clock</b>: minutes and seconds since the field began.</div>
   </div>
-  <h3>The Pen</h3>
+  <h3>The Gate</h3>
   <div class="two">
     <div>
-      <img class="shot" src="img/gate_zoom.png" alt="The pen, its gate open">
-      <div class="cap">The gate: the gap in the left fence.</div>
+      <img class="shot" src="img/gate_zoom.png" alt="The gate open">
+      <div class="cap">The gate: the gap halfway down the fence.</div>
     </div>
     <div>
-      <img class="shot" src="img/pen_zoom.png" alt="The pen, its gate shut">
+      <img class="shot" src="img/pen_zoom.png" alt="The gate shut">
       <div class="cap">All 24 in: the gate shut.</div>
     </div>
   </div>
-  <p>The pen's only way in is the <b>gate</b>, a gap halfway down its left side. Sheep (and the dog) can't get through the fences.</p>
+  <p>The only way in is the <b>gate</b>, the gap halfway down the fence. Sheep (and the dog) can't get through the fence anywhere else, and there's nowhere round the back for a sheep to get stuck.</p>
   <div class="folio">6</div>
 </section>
 
@@ -290,9 +303,10 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
     <li><b>Stay together.</b> Each sheep heads for the middle of its neighbours, and a straggler comes back to the flock.</li>
     <li><b>Go their way.</b> It follows the way its neighbours are going.</li>
     <li><b>Keep apart.</b> It steps out from under the others' feet.</li>
-    <li><b>Run from the dog.</b> The nearer the dog, the harder it runs.</li>
-    <li><b>Pass it on.</b> A frightened sheep frightens its neighbours, and they frighten theirs, a little less each time. One sheep spooked can set off the whole flock.</li>
+    <li><b>Run from the dog</b>, and from the hiker, the crow and the wolf. The nearer, the harder it runs.</li>
+    <li><b>Pass it on.</b> A frightened sheep frightens its neighbours, and they frighten theirs, a little less each time.</li>
     <li><b>Keep off the hedges.</b> Sheep keep away from the field's edges.</li>
+    <li><b>Penned is penned.</b> A sheep in the paddock minds only the others in there: the flock outside can't draw it back out, and nothing out there frightens it.</li>
   </ul>
   <div class="folio">7</div>
 </section>
@@ -317,7 +331,8 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
     </div>
   </div>
   <h3>Bark (Button 1)</h3>
-  <p>For about two-thirds of a second, the sheep hear the dog from <b>nearly twice as far</b> away. Use it to turn a flock from a distance or to get a stubborn one moving. But a bark close up sends them flying, and in every direction away from you.</p>
+  <p>For about two-thirds of a second, the sheep hear the dog from <b>nearly twice as far</b> away. Use it to turn a flock from a distance or to get a stubborn one moving. A bark close up sends them flying.</p>
+  <p>A bark also sends off a hiker, a crow or a wolf within about <b>eight sheep-lengths</b>. So does running right up to one (not crouched).</p>
   <div class="foe">
     <div class="pic"><img src="img/spr_crouch.png" alt="The dog crouched"></div>
     <div><h3>Crouch (Button 2)</h3>
@@ -330,13 +345,13 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
 <section class="page">
   <h2>Penning</h2>
   <div class="stripes"><i></i><i></i><i></i></div>
-  <p>Gather the flock, bring it round to the left of the pen, and drive it in through the gate from behind.</p>
+  <p>Gather the flock, bring it to the fence, and drive it along to the gate and through.</p>
   <img class="shot sm" src="img/drive.png" alt="Driving the flock in" style="width:60%">
-  <div class="cap">Driving in: 22 penned, the last few at the gate.</div>
+  <div class="cap">Driving in: the last one at the gate.</div>
   <ul>
-    <li>A sheep counts as <b>penned</b> once it's inside the fences. Penned sheep settle into the middle of the pen.</li>
-    <li>The gate stays <b>open</b> until all 24 are in at once. A sheep can wander back out, and a dog that charges about near the gate can scare a few out. Watch the count.</li>
-    <li>When the 24th is in, the <b>gate shuts</b> behind it and the clock stops: <b>ALL PENNED!</b> A best time shows on the title.</li>
+    <li>A sheep counts as <b>penned</b> once it's through the fence. Penned sheep settle in the middle of the paddock.</li>
+    <li>The gate stays <b>open</b> until all 24 are in at once, so a calm sheep can wander back out. Watch the count.</li>
+    <li>When the 24th is in, the <b>gate shuts</b> with a clang and the clock stops: <b>ALL PENNED!</b> A new best time is saved.</li>
     <li>At <b>05:00</b> it's <b>TIME UP!</b> and the field is over, however many are in.</li>
   </ul>
   <div class="two">
@@ -350,72 +365,149 @@ th { font-family: Futura, "Avenir Next", sans-serif; text-transform: uppercase; 
     </div>
   </div>
   <h3>The Music</h3>
-  <p>The field's tune starts with a bass and a trot, and builds as the pen fills: another instrument joins <b>every five sheep</b>, on the next bar, and the tune lifts for the last few.</p>
+  <p>Each field has its own tune. It starts with a bass and a beat and builds as the paddock fills: another instrument joins <b>every five sheep</b>, on the next bar, and the tune lifts for the last few.</p>
   <div class="folio">9</div>
 </section>
 
-<!-- ==================== 10. STRATEGY ==================== -->
+<!-- ==================== 10. THE FIELDS ==================== -->
+<section class="page">
+  <h2>The Fields</h2>
+  <div class="stripes"><i></i><i></i><i></i></div>
+  <p>Choose a field on the title. Each one adds something new to deal with, and keeps its own best time.</p>
+  <table class="fields">
+    <tr><th>Field</th><th>What's There</th></tr>
+    <tr><td><span class="swatch" style="background:#2b7c00"></span>1 Meadow</td><td>Just the flock. Learn the herding here.</td></tr>
+    <tr><td><span class="swatch" style="background:#4d7100"></span>2 Footpath</td><td>A <b>hiker</b> who wanders up and stands in the gateway.</td></tr>
+    <tr><td><span class="swatch" style="background:#0d7e48"></span>3 Hillside</td><td>The hiker, and a <b>wolf</b> that comes for the flock.</td></tr>
+    <tr><td><span class="swatch" style="background:#6d6100"></span>4 Moor</td><td>The hiker, the wolf, and a <b>crow</b> that circles the flock.</td></tr>
+    <tr><td><span class="swatch" style="background:#005761"></span>5 Storm</td><td>All of them, sooner and more often, a faster wolf, and two stubborn <b>rams</b> in the flock.</td></tr>
+  </table>
+  <img class="shot sm" src="img/storm.png" alt="The storm field">
+  <div class="cap">The storm: the hiker on the way to the gate, a ram (tan) with the flock.</div>
+  <div class="tip">
+    <b>The paddock is safe.</b> Nothing frightens a penned sheep out again. Whatever's about, the sheep you've got in stay in.
+  </div>
+  <div class="folio">10</div>
+</section>
+
+<!-- ==================== 11. THE HIKER & THE CROW ==================== -->
+<section class="page">
+  <h2>The Hiker &amp; the Crow</h2>
+  <div class="stripes"><i></i><i></i><i></i></div>
+  <div class="foe">
+    <div class="pic"><img src="img/spr_hiker.png" alt="The hiker"></div>
+    <div><h3>The Hiker</h3>
+    <p>Comes in from the left with a whistle and walks straight to the gate, then <b>stands in the gateway</b>, admiring the view. The sheep won't go past. After a while the hiker wanders off up or down the field.</p></div>
+  </div>
+  <img class="shot sm" src="img/hiker.png" alt="The hiker at the gate" style="width:70%">
+  <div class="cap">The hiker in the gateway.</div>
+  <div class="foe">
+    <div class="pic"><img src="img/spr_crow.png" alt="The crow"></div>
+    <div><h3>The Crow</h3>
+    <p>Caws as it flies down from the top and <b>circles over the flock</b>, and the sheep under it scatter. After a while it flies off. It never goes after the sheep in the paddock.</p></div>
+  </div>
+  <img class="shot sm" src="img/crow.png" alt="The crow over the flock" style="width:70%">
+  <div class="cap">The crow over the flock (above it, left of middle).</div>
+  <div class="note"><b>Send them off:</b> bark near either, or run right up to it.</div>
+  <div class="folio">11</div>
+</section>
+
+<!-- ==================== 12. THE WOLF & THE RAMS ==================== -->
+<section class="page">
+  <h2>The Wolf &amp; the Rams</h2>
+  <div class="stripes"><i></i><i></i><i></i></div>
+  <div class="foe">
+    <div class="pic"><img src="img/spr_wolf.png" alt="The wolf"></div>
+    <div><h3>The Wolf</h3>
+    <p>Howls, then slinks in from the left and <b>hunts the flock</b>. The sheep smell it from far off and bolt, bunched, as fast as they can run. After a while it gives up and slopes off; sooner if you go for it.</p></div>
+  </div>
+  <img class="shot sm" src="img/wolf.png" alt="The wolf at the flock" style="width:70%">
+  <div class="cap">The wolf (left): the flock bunched and bolting.</div>
+  <div class="warn"><b>Go for it.</b> A bark near the wolf, or the dog running right at it, sends it running off the field with a yelp.</div>
+  <div class="foe">
+    <div class="pic"><img src="img/spr_ram.png" alt="A ram"></div>
+    <div><h3>The Rams</h3>
+    <p>On the storm field, two of the flock are rams. They <b>hardly notice the dog</b> until it's right on top of them, and the flock's alarm doesn't move them. A bark gets them going.</p></div>
+  </div>
+  <div class="folio">12</div>
+</section>
+
+<!-- ==================== 13. STRATEGY ==================== -->
 <section class="page">
   <h2>Shepherd's Strategy Guide</h2>
   <div class="stripes"><i></i><i></i><i></i></div>
   <ul>
     <li><b>Gather first.</b> A loose flock goes everywhere. Circle wide round the strays and push them back to the others before you drive.</li>
     <li><b>Work from behind.</b> Sheep run straight away from the dog. To send them toward the gate, get on the far side of the flock from the gate.</li>
-    <li><b>Steer from the side.</b> To turn the flock, move off its line: come in on one side and they bend away to the other.</li>
+    <li><b>Use the fence.</b> A flock pushed against the fence slides along it. Come at it from above or below to send it along to the gate.</li>
     <li><b>Go wide, not through.</b> Running through the flock splits it in two. Go round.</li>
-    <li><b>Ease off near the gate.</b> Pressure is good in the open field; at the gate, a crouch keeps them walking in without bolting past.</li>
+    <li><b>Ease off near the gate.</b> At the gate, a crouch keeps them walking in without bolting past.</li>
     <li><b>Bark from afar.</b> A bark from a distance turns them; a bark up close scatters them.</li>
-    <li><b>Mind the far side.</b> There's a lane between the pen's right fence and the field's edge. Sheep that slip in there are slow to get back: run round and push them out.</li>
-    <li><b>Let them settle.</b> Penned sheep gather in the middle of the pen. Keep clear of the gate once most are in, and bring the last few in gently.</li>
+    <li><b>Clear the gate first.</b> There's no getting past the hiker. Send the hiker off before you drive.</li>
+    <li><b>Meet the wolf.</b> Get between it and the flock, and go for it as soon as it shows: every second it hunts, the flock runs farther.</li>
+    <li><b>Bank sheep early.</b> The paddock is safe. A few in early can't be lost.</li>
   </ul>
-  <img class="shot sm" src="img/field.png" alt="A new field" style="width:64%">
+  <img class="shot sm" src="img/field.png" alt="A new field" style="width:60%">
   <div class="cap">A new field: gather them before you drive.</div>
-  <div class="folio">10</div>
+  <div class="folio">13</div>
 </section>
 
-<!-- ==================== 11. BEST TIMES ==================== -->
+<!-- ==================== 14. BEST TIMES ==================== -->
 <section class="page">
   <h2>Best Times</h2>
   <div class="stripes"><i></i><i></i><i></i></div>
-  <p style="font-size:0.88em;color:var(--muted)">The game keeps your best time only until the console is switched off. Write your good ones down here:</p>
+  <p style="font-size:0.88em;color:var(--muted)">A SaveKey keeps your best on each field. Write down the times worth remembering:</p>
   <table class="log">
-    <tr><th>Date</th><th>Time</th><th>Notes</th></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
-    <tr><td></td><td></td><td></td></tr>
+    <tr><th>Field</th><th>Time</th><th>Date &amp; Notes</th></tr>
+    <tr><td>1 Meadow</td><td></td><td></td></tr>
+    <tr><td>1 Meadow</td><td></td><td></td></tr>
+    <tr><td>2 Footpath</td><td></td><td></td></tr>
+    <tr><td>2 Footpath</td><td></td><td></td></tr>
+    <tr><td>3 Hillside</td><td></td><td></td></tr>
+    <tr><td>3 Hillside</td><td></td><td></td></tr>
+    <tr><td>4 Moor</td><td></td><td></td></tr>
+    <tr><td>4 Moor</td><td></td><td></td></tr>
+    <tr><td>5 Storm</td><td></td><td></td></tr>
+    <tr><td>5 Storm</td><td></td><td></td></tr>
     <tr><td></td><td></td><td></td></tr>
     <tr><td></td><td></td><td></td></tr>
   </table>
-  <div class="folio">11</div>
+  <div class="folio">14</div>
 </section>
 
-<!-- ==================== 12. BACK COVER ==================== -->
+<!-- ==================== 15. NOTES ==================== -->
+<section class="page">
+  <h2>Notes</h2>
+  <div class="stripes"><i></i><i></i><i></i></div>
+  <div class="lines">
+    <div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+    <div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+    <div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+  </div>
+  <div class="folio">15</div>
+</section>
+
+<!-- ==================== 16. BACK COVER ==================== -->
 <section class="page back">
   <h2>Sheepdog</h2>
   <div class="stripes"><i></i><i></i><i></i></div>
   <p><b>Twenty-four sheep, each with its own mind, and one dog to bring them home.</b></p>
   <div class="grid4">
     <img src="img/bark.png" alt="A bark">
-    <img src="img/drive.png" alt="Driving in">
-    <img src="img/won.png" alt="All penned">
+    <img src="img/hiker.png" alt="The hiker">
+    <img src="img/wolf.png" alt="The wolf">
     <img src="img/title.png" alt="The title">
   </div>
   <ul>
     <li><b>A real flock</b>: every sheep steers itself every frame, worked out by the AstroCart's math unit</li>
     <li><b>A border collie</b> that runs, barks and crouches</li>
-    <li><b>Against the clock</b>: pen all 24, and beat your best time</li>
-    <li><b>Music on two POKEYs</b> that builds as the pen fills</li>
+    <li><b>Five fields</b>, from a quiet meadow to a storm with a hiker, a crow, a wolf and two rams</li>
+    <li><b>Best times</b> for each, saved on a SaveKey</li>
+    <li><b>Music on two POKEYs</b>, a tune for each field, that builds as the paddock fills</li>
   </ul>
   <p class="small">
     <b>SHEEPDOG: HERD THEM HOME</b><br>
-    For the Atari 7800 with the AstroCart (math unit, two POKEYs). Two-button joystick.<br>
+    For the Atari 7800 with the AstroCart (math unit, two POKEYs). Two-button joystick; SaveKey optional.<br>
     Jason Rowe, 2026.
   </p>
 </section>

@@ -2,6 +2,7 @@
 """Finish the .a78 header that 7800basic wrote: add what it can't say.
 
   - the AstroCart math unit: "ACM" at bytes 59-61 (docs/MATHUNIT.md)
+  - the save device: byte 58 = 2, a SaveKey (the best times: save.asm)
   - POKEYs at $0450 (cart type bit 6) and $0440 (bit 10, the AstroCart's
     second), and the v4 audio field (byte 67) = 3, $0440 + $0450 (as Cosmic
     Arc II and Man Yells at Cloud). The music plays on one POKEY too.
@@ -26,6 +27,7 @@ if not one:
 h[53], h[54] = cart >> 8, cart & 0xFF
 if h[0] >= 4:
     h[67] = 1 if one else 3
+h[58] = 2
 h[59:62] = b"ACM"
 open(dst, "wb").write(h)
 size = (h[49] << 24) | (h[50] << 16) | (h[51] << 8) | h[52]

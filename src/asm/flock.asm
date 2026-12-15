@@ -37,16 +37,13 @@ V_WANDER = $0018  ; and its speed
 
 ; the field (a sprite's top-left): x 0-152, y FIELD_Y-184
 FIELD_Y  = 16
-; the pen (drawn by sheepdog.bas, chars 12-17 x 3-8, a lane to its right):
-; its fences, the lines a sheep's middle can't come within 4 of: up and
-; down at x PEN_X0 (but for the gate, GATE_Y0-GATE_Y1) and PEN_X1, and
-; across at y PEN_Y0 and PEN_Y1
-PEN_X0   = 100
-PEN_X1   = 140
-PEN_Y0   = 56
-PEN_Y1   = 136
-PEN_CX   = (PEN_X0 + PEN_X1) / 2 - 4   ; its middle (a sprite's top-left)
-PEN_CY   = (PEN_Y0 + PEN_Y1) / 2 - 4
+; the pen: the paddock right of a fence down the whole field (drawn by
+; sheepdog.bas, char 13 of rows 1-11), so there's nothing behind it or round
+; it for sheep to get caught in. The fence is the line a sheep's middle
+; can't come within 4 of, x PEN_X0, but for the gate, GATE_Y0-GATE_Y1
+PEN_X0   = 108
+PEN_CX   = 128    ; the paddock's middle (a sprite's top-left)
+PEN_CY   = 96
 GATE_Y0  = 80
 GATE_Y1  = 111
 
@@ -136,6 +133,8 @@ f_e      = $6248  ; (16 bits)
 f_gsx    = $624A  ; the flock's x summed (16 bits)
 f_gsy    = $624C
 f_pen    = $624E  ; the pen's count so far
+f_hr     = $624F  ; this sheep's reach for the dog (a ram's is less)
+f_inx    = $6256  ; this sheep's penned
 
 ; ---------------------------------------------------------------------
 ; fl_init: the flock scattered over the left of the field, calm; the dog
@@ -198,6 +197,7 @@ fi_d
 fl_frame
     inc fl_tick
     jsr dg_move
+    jsr hz_frame
     lda INTIM          ; (timing: tools/emu/flocktest.lua)
     sta $6410
     ; as many as there's time for: fewer if the last frame ran long
@@ -243,11 +243,20 @@ fs_z
     dey
     bpl fs_z
 
-    ; its neighbours: those within NEAR each way, NMAX at most
+    ; its neighbours: those within NEAR each way, NMAX at most. A penned
+    ; sheep minds only the penned (nothing draws it back out through the
+    ; gate, nor alarms it); one still out minds them all
+    lda fl_in,x
+    sta f_inx
     ldy #NSHEEP-1
 fs_l
     cpy f_i
     beq fs_next
+    lda f_inx
+    beq fs_all
+    lda fl_in,y
+    beq fs_next
+fs_all
     lda fl_xh,y
     sec
     sbc f_cx
@@ -281,7 +290,21 @@ fs_next
     bpl fs_l
 fs_done
 
-    ; the dog: how far, which way
+    ; the dog: how far, which way (a ram hardly notices it till it barks)
+    ldx f_i
+    cpx #2
+    bcs fs_rr1
+    lda fl_haz
+    and #HZ_RAMS
+    beq fs_rr1
+    lda dg_bark
+    bne fs_rr1
+    lda #RAM_NEAR
+    bne fs_rr2
+fs_rr1
+    lda f_reach
+fs_rr2
+    sta f_hr
     lda dg_xh
     sec
     sbc f_cx
@@ -307,13 +330,13 @@ fs_done
     lda T_LEN+1
     bne fs_nofear
     lda T_LEN
-    cmp f_reach
+    cmp f_hr
     bcs fs_nofear
     ; within reach: alarmed, and running from it, the harder the closer
     ldx f_i
     lda #ALARM
     sta fl_al,x
-    lda f_reach
+    lda f_hr
     sec
     sbc T_LEN          ; (reach - distance) x 8
     sta f_t
@@ -343,8 +366,12 @@ fs_done
     sta f_fy+1
     jmp fs_des
 fs_nofear
-    ; a neighbour's alarm spreads, a little weaker
+    ; a neighbour's alarm spreads, a little weaker (but not to a ram, its
+    ; reach RAM_NEAR)
     ldx f_i
+    lda f_hr
+    cmp #RAM_NEAR
+    beq fs_des
     lda f_alm
     sec
     sbc #24
@@ -354,6 +381,7 @@ fs_nofear
     sta fl_al,x
 
 fs_des
+    jsr fs_hazards     ; (and from the field's hazards: hazard.asm)
     ; where it wants to go. Alarmed: to the middle of its neighbours (x 8:
     ; a frightened flock bunches), their way, out from under their feet,
     ; toward the middle of the flock still out (x 1/2: a straggler comes back;
@@ -914,13 +942,6 @@ fc_a
     lda fl_xh,x
     cmp #PEN_X0-4+1
     bcc fc_out
-    cmp #PEN_X1-4
-    bcs fc_out
-    lda fl_yh,x
-    cmp #PEN_Y0-4+1
-    bcc fc_out
-    cmp #PEN_Y1-4
-    bcs fc_out
     inc fl_in,x
     inc f_pen
     bne fc_n
@@ -997,134 +1018,42 @@ mh_yb
     sta fl_yh,x
     jsr mh_by
 mh_w
-    ; the fences: a middle that comes within 4 of one (and wasn't), over
-    ; its length, goes back. Only near the pen (most of the time, nothing
-    ; to do: a move's at most 2 pixels)
+    ; the fence: a middle that comes within 4 of it (and wasn't), but in
+    ; the gate (shut: anywhere), goes back. Only near it (most of the time,
+    ; nothing to do: a move's at most 2 pixels)
     lda fl_xh,x
     cmp #PEN_X0-12
-    bcc mh_r0
-    cmp #PEN_X1+4
-    bcs mh_r0
-    lda fl_yh,x
-    cmp #PEN_Y0-12
-    bcc mh_r0
-    cmp #PEN_Y1+4
-    bcs mh_r0
-    ; well inside the pen, nothing to do either
-    lda fl_xh,x
+    bcc mh_r
     cmp #PEN_X0+4
-    bcc mh_go
-    cmp #PEN_X1-12
-    bcs mh_go
-    lda fl_yh,x
-    cmp #PEN_Y0+4
-    bcc mh_go
-    cmp #PEN_Y1-12
-    bcc mh_r0
-    bcs mh_go
-mh_r0
-    rts
-mh_go
-    lda f_ox
-    clc
-    adc #4
-    sta f_ox
-    lda f_oy
-    clc
-    adc #4
-    sta f_oy
+    bcs mh_r
     lda fl_xh,x
     clc
     adc #4
-    sta f_nx
-    lda fl_yh,x
+    sec
+    sbc #PEN_X0-4
+    cmp #9
+    bcs mh_r
+    lda f_ox
     clc
     adc #4
-    sta f_ny
-    ; the left fence (but the gate): the middle now within 4 of it, and not
-    ; before, over its length
-    lda f_nx
     sec
     sbc #PEN_X0-4
     cmp #9
-    bcs mh_right
-    lda f_ox
-    sec
-    sbc #PEN_X0-4
-    cmp #9
-    bcc mh_right
-    lda f_ny
-    cmp #PEN_Y0-4
-    bcc mh_right
-    cmp #PEN_Y1+5
-    bcs mh_right
+    bcc mh_r
     ldy fl_gate        ; (the gate shut: the whole fence)
     bne mh_bl
+    lda fl_yh,x
+    clc
+    adc #4
     cmp #GATE_Y0+4
     bcc mh_bl
     cmp #GATE_Y1-3
-    bcc mh_right
+    bcc mh_r
 mh_bl
     lda f_ox
-    sec
-    sbc #4
     sta fl_xh,x
-    jsr mh_bx
-mh_right
-    ; the right fence, the same (no gate)
-    lda f_nx
-    sec
-    sbc #PEN_X1-4
-    cmp #9
-    bcs mh_across
-    lda f_ox
-    sec
-    sbc #PEN_X1-4
-    cmp #9
-    bcc mh_across
-    lda f_ny
-    cmp #PEN_Y0-4
-    bcc mh_across
-    cmp #PEN_Y1+5
-    bcs mh_across
-    lda f_ox
-    sec
-    sbc #4
-    sta fl_xh,x
-    jsr mh_bx
-mh_across
-    ; the top and bottom fences, between the left and right
-    lda f_nx
-    cmp #PEN_X0-4
-    bcc mh_r1
-    cmp #PEN_X1+5
-    bcs mh_r1
-    ldy #PEN_Y0
-    jsr mh_ay
-    ldy #PEN_Y1
-; a fence across at y = Y
-mh_ay
-    sty f_t
-    lda f_ny
-    sec
-    sbc f_t
-    clc
-    adc #4
-    cmp #9
-    bcs mh_r1
-    lda f_oy
-    sec
-    sbc f_t
-    clc
-    adc #4
-    cmp #9
-    bcc mh_r1
-    lda f_oy
-    sec
-    sbc #4
-    sta fl_yh,x
-    jmp mh_by
-mh_r1
+    jmp mh_bx
+mh_r
     rts
 ; the velocity turned back and halved: x, y
 mh_bx
@@ -1403,12 +1332,30 @@ fp_lo    = $6251
 fp_hi    = $6252
 fp_x     = $6253
 fp_y     = $6254
+fp_pw    = $6255
 SHEEP_PW = (1 << 5) | sheep0_width_twoscompliment   ; palette 1
-fl_plot
+RAM_PW   = (4 << 5) | sheep0_width_twoscompliment   ; a ram: palette 4,
+fl_plot                                               ; ram0-3 after sheep3
     ldx #NSHEEP-1
 fp_l
     stx fp_i
+    lda #SHEEP_PW
+    sta fp_pw
     lda fl_fr,x
+    cpx #2
+    bcs fp_s
+    tay
+    lda fl_haz
+    and #HZ_RAMS
+    beq fp_s0
+    lda #RAM_PW
+    sta fp_pw
+    tya
+    ora #4
+    bne fp_s
+fp_s0
+    tya
+fp_s
     asl
     clc
     adc #<sheep0
@@ -1459,7 +1406,7 @@ fp_put
     lda fp_lo
     sta (dlpnt),y
     iny
-    lda #SHEEP_PW
+    lda fp_pw
     sta (dlpnt),y
     iny
     lda fp_hi
@@ -1473,33 +1420,65 @@ fp_put
 fp_r
     rts
 
-; fl_best: the status line's text (hud) "BEST mm:ss", A the minutes, X the
-; seconds (the title's best time)
-fl_best
-    pha
-    txa
-    pha
-    ldx #19
+; fl_title: the title's two lines for field A (0 to NFIELDS-1, save.asm):
+; hud "< n NAME >", and hud+20 its best time, "BEST mm:ss" (blank if none)
+fl_title
+    sta f_i
+    ldx #39
     lda #0
-hb_c
+ft_c
     sta hud,x
     dex
-    bpl hb_c
+    bpl ft_c
+    lda f_i            ; its name: ft_names + 20 x A
+    asl
+    asl
+    sta f_t
+    asl
+    asl
+    clc
+    adc f_t
+    tay
+    ldx #0
+ft_n
+    lda ft_names,y
+    sec
+    sbc #32            ; ' '
+    asl
+    sta hud,x
+    iny
+    inx
+    cpx #20
+    bne ft_n
+    ldy f_i
+    lda sv_min,y
+    cmp #$FF
+    beq ft_r
     ldx #3
-hb_t
+ft_b
     lda hb_text,x
     sec
     sbc #32
     asl
-    sta hud+5,x
+    sta hud+25,x
     dex
-    bpl hb_t
+    bpl ft_b
     lda #(58-32)*2     ; ':'
-    sta hud+12
-    pla
-    ldx #13
+    sta hud+32
+    lda sv_sec,y
+    pha
+    lda sv_min,y
+    ldx #30
     jsr hh_two
     pla
-    ldx #10
+    ldx #33
     jmp hh_two
+ft_r
+    rts
 hb_text .byte "BEST"
+ft_names
+    .byte "    < 1 MEADOW >    "
+    .byte "   < 2 FOOTPATH >   "
+    .byte "   < 3 HILLSIDE >   "
+    .byte "     < 4 MOOR >     "
+    .byte "    < 5 STORM >     "

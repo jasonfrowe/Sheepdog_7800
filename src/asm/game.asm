@@ -18,12 +18,20 @@ mus_off
     jsr mus_in
     jsr mus_stop
     jmp mus_out
-; the player's start: the POKEYs found, the effects left to sheepdog.bas
+; effect A (sfx.asm's SFX_*) on the TIA
+sfx_call
+    pha
+    jsr mus_in
+    pla
+    jsr sfx
+    jmp mus_out
+; the player's start: the POKEYs found, the effects on
 mus_boot
     jsr mus_in
     jsr snd_init
-    lda #0
+    lda #1
     sta sfx_on
+    lda #0
     sta mus_ptrans
     lda #$3F
     sta mus_pmask

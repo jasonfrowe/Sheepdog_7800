@@ -13,6 +13,15 @@ screen.
   dog0-3.png    the dog, a border collie, 8 x 8: 0 and 1 running right
                 (its legs), 2 and 3 left. a black, b white, c tongue
   dog4-5.png    crouched, right and left
+  ram0-3.png    a ram (the storm field's), as the sheep: a horns, b face
+                and legs, c tan wool. Right after sheep3 (asm/flock.asm's
+                plotter takes a ram's frame as sheep0's + 4)
+  wolf0-3.png   the wolf, 8 x 8: 0 and 1 running right, 2 and 3 left. a
+                grey, b dark, c pale
+  crow0-3.png   the crow, 8 x 8: 0 and 1 its wings up and down, right; 2
+                and 3 left. a black, b grey, c its beak
+  hiker0-4.png  the hiker, 8 x 12, from the front: 0 1 (and 2 3) walking,
+                4 standing. a red jacket and hat, b face and hands, c jeans
   font.png      the font, for doublewide characters (8 pixels each, 16
                 lines: menufont.png's 8 x 8 glyphs drawn twice as tall),
                 ' ' to 'Z' in colour 1 (alphachars, sheepdog.bas: '"' and
@@ -114,6 +123,92 @@ DOG_CROUCH = art("""
 """)
 
 
+RAM_WALK = art("""
+    ........
+    ..cccc.a
+    .cccccaa
+    ccccccbb
+    cccccabb
+    .ccccc..
+    .b...b..
+    .b...b..
+""")
+RAM_GRAZE = art("""
+    ........
+    ..cccc..
+    .cccccc.
+    cccccca.
+    ccccccab
+    .cccccbb
+    .b...b..
+    .b...b..
+""")
+WOLF_RUN1 = art("""
+    ........
+    ......b.
+    .....aab
+    a.aaaaaa
+    .aaaaacc
+    .acccc..
+    .b...b..
+    b.....b.
+""")
+WOLF_RUN2 = art("""
+    ........
+    ......b.
+    .....aab
+    a.aaaaaa
+    .aaaaacc
+    .acccc..
+    ..b.b...
+    ..b.b...
+""")
+CROW_UP = art("""
+    b......b
+    .ba..ab.
+    ..aaaa..
+    ..aaaaac
+    ...aa...
+    ........
+    ........
+    ........
+""")
+CROW_DOWN = art("""
+    ........
+    ........
+    ..aaaa..
+    ..aaaaac
+    .ba..ab.
+    b......b
+    ........
+    ........
+""")
+HIKER_TOP = art("""
+    ...aa...
+    ..aaaa..
+    ...bb...
+    ..aaaa..
+    .aaaaaa.
+    .baaaab.
+    ..aaaa..
+    ..cccc..
+    ..c..c..
+    ..c..c..
+""")
+HIKER_WALK1 = HIKER_TOP + art("""
+    .c....c.
+    .c....c.
+""")
+HIKER_WALK2 = HIKER_TOP + art("""
+    ..c..c..
+    .cc..cc.
+""")
+HIKER_STAND = HIKER_TOP + art("""
+    ..c..c..
+    ..c..c..
+""")
+
+
 def font():
     """menufont.png (1-bit, 8 x 8 glyphs, glyph k at x = 8k): ' ' to 'Z',
     each line twice, then FENCE"""
@@ -170,6 +265,14 @@ def main():
         png(f"sheep{k}", rows)
     for k, rows in enumerate((DOG_RUN1, DOG_RUN2, mirror(DOG_RUN1), mirror(DOG_RUN2), DOG_CROUCH, mirror(DOG_CROUCH))):
         png(f"dog{k}", rows)
+    for k, rows in enumerate((RAM_WALK, RAM_GRAZE, mirror(RAM_WALK), mirror(RAM_GRAZE))):
+        png(f"ram{k}", rows)
+    for k, rows in enumerate((WOLF_RUN1, WOLF_RUN2, mirror(WOLF_RUN1), mirror(WOLF_RUN2))):
+        png(f"wolf{k}", rows)
+    for k, rows in enumerate((CROW_UP, CROW_DOWN, mirror(CROW_UP), mirror(CROW_DOWN))):
+        png(f"crow{k}", rows)
+    for k, rows in enumerate((HIKER_WALK1, HIKER_WALK2, HIKER_WALK1, HIKER_WALK2, HIKER_STAND)):
+        png(f"hiker{k}", rows)
     font()
 
 
