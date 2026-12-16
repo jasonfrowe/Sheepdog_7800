@@ -28,8 +28,7 @@ For each sheep it steers, the game:
 
 | | |
 |---|---|
-| **The field** | One screen, 160A (three colours a sprite), 16-line zones. The pen stands in the field (drawn as characters), its gate a gap halfway down its left side, a lane behind it. Step 3 swapped it for a paddock down the whole field; that made it far too easy (penned in 10 s: just push right), so step 4 put the pen back with the RP6502 version's two fixes for its chores. |
-| **The worn patch** | A brown patch in front of the gate (chars 10-11, rows 5-6). A sheep still out standing on it is drawn in, K_PATCH ($20, two thirds of a calm walk) and toward the gate's middle, while the gate's open and the hiker isn't standing on it. A weak pull: it finishes a drive, it doesn't do one. |
+| **The field** | One screen, 160A (three colours a sprite), 16-line zones. The pen stands in the field (drawn as characters), its gate a gap halfway down its left side, a lane behind it. Step 3 swapped it for a paddock down the whole field; that made it far too easy (penned in 10 s: just push right), so step 4 put the pen back. The RP6502 version's worn patch in front of the gate (a weak pull in) was tried too: too easy again, so it's out. |
 | **The drift back** | A sheep still out that's got past the gate (above, below or behind the pen) drifts back left, K_BACK, and out of the lane behind the pen toward its nearer end, K_LANE. No more fishing them out from behind. |
 | **Five fields** | Picked on the title with the stick, each its own colour, song and best time: 1 meadow (the flock alone), 2 footpath (+ the hiker), 3 hillside (+ the wolf), 4 moor (+ the crow), 5 storm (all, sooner, a faster wolf, and two rams). One new thing a field, so each is learned alone (from the RP6502 version's hazards). |
 | **The hazards** | asm/hazard.asm. Each in the flock's arrays after the dog (mv_hold holds it), away, then coming, staying, leaving. The **hiker** walks to the gate and stands in front of it (6 s); the sheep run from it (28 pixels), so none get in. The **wolf** comes from the left and hunts the middle of the flock still out (this side of the fence) for 12 s: they bolt from it (56 pixels) and bunch. The **crow** flies down and circles 20 pixels round the flock's middle: those under it scatter (24 pixels). A bark within 64 sends one off, or the dog running (not crouched) within 16. The **rams** (sheep 0 and 1, tan) notice the dog only within 14 pixels till it barks, and take no alarm from the others. Each hazard calls as it comes and when it's sent off. |
@@ -77,6 +76,11 @@ flock's on screen. What I measured as I built it:
 - **8 steered a frame took 220%.** The game ran at 20 frames a second.
 - **The fence loop for every sheep near the pen** took 50%. Now it runs
   only for a sheep that's changed pixel and is in a fence's 9-pixel band.
+- **A zone too full** (21 or so sheep on a line; 19 with the pen's rails)
+  runs out of MARIA's time and drops the last objects in its list. The
+  dog and the hazards are plotted first, and the flock from a different
+  sheep each frame (5 on), so the ones dropped change: they flicker, not
+  vanish.
 - **The pen's uprights** are drawn a character each, not with blanks
   between (each blank character costs DMA on every line of its zone).
 
@@ -90,8 +94,6 @@ slow frames in 90 seconds.
     (under 8 pixels).
   - **flee:** the dog runs at the flock from the right; its middle goes
     left.
-  - **patch:** 6 calm sheep on the worn patch, the dog away; 4 or more
-    drawn in within 10 s (none without the pull).
   - **lane:** 6 calm in the lane behind the pen; none still there after
     15 s (all of them without the drift).
   - **drive:** the flock gathered in front of the gate, the dog driving
@@ -171,6 +173,7 @@ creep up and left either.
    (from the RP6502 version); best times saved on a SaveKey; a song for
    each field; the effects.
 4. **Step 4** (this): the pen back (the paddock was too easy), with the
-   worn patch's pull and the drift back out from behind it (both from the
-   RP6502 version).
+   drift back out from behind it (from the RP6502 version); the flock's
+   plotting order turned each frame, so a zone too full for MARIA flickers
+   rather than losing the same sheep.
 5. Then tuning the hazards by playing, and the open questions.

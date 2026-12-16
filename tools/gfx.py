@@ -29,13 +29,11 @@ screen.
                 a-h in alphachars, in colours 1-3: a b rails (horizontal),
                 c a post with a rail (vertical), d e f g the corners (top
                 left, top right, bottom left, bottom right), h a gatepost
-                (the end of a rail); then i j k l, the worn patch in front
-                of the gate (top left, top right, bottom left, bottom right)
+                (the end of a rail)
 """
 
 from __future__ import annotations
 
-import random
 import struct
 import zlib
 from pathlib import Path
@@ -260,27 +258,7 @@ def corner(left, top):
 GATEPOST = ["........"] * 3 + ["..cccc.."] * 10 + ["........"] * 3
 
 
-def patch():
-    """the worn patch in front of the gate, 16 x 32 (two characters by two
-    rows): bare earth, c, flecked b darker and a paler, rounded off but on
-    its right, where it runs into the gateway"""
-    rows, rnd = [], random.Random(5)
-    for y in range(32):
-        d = abs(y - 15.5)
-        x0 = int(max(0, (d - 9) * 1.6)) + (1 if y % 5 == 2 else 0)
-        r = ""
-        for x in range(16):
-            k = rnd.randrange(16)
-            if x < x0 or d > 15:
-                r += "."
-            else:
-                r += "b" if k < 3 else ("a" if k == 3 else "c")
-        rows.append(r)
-    return [[r[0:8] for r in rows[0:16]], [r[8:16] for r in rows[0:16]],
-            [r[0:8] for r in rows[16:32]], [r[8:16] for r in rows[16:32]]]
-
-
-FENCE = [RAIL, RAIL, POST, corner(False, True), corner(True, True), corner(False, False), corner(True, False), GATEPOST] + patch()
+FENCE = [RAIL, RAIL, POST, corner(False, True), corner(True, True), corner(False, False), corner(True, False), GATEPOST]
 
 
 def main():

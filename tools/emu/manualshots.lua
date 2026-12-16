@@ -84,7 +84,7 @@ local steps = {
         if math.abs(wy - py) > 2 then held[wy > py and "P1 Down" or "P1 Up"] = true end
       end
     end
-    -- (most in, the last few at the gate: the patch takes them in quickly)
+    -- (most in, the last few at the gate)
     if mm:read_u8(0x6210) >= 18 or dt == 330 then shot("drive"); return true end
   end,
   function(dt, held, mm) -- a fresh field (Reset), then all penned at 1:47: the gate shuts

@@ -49,13 +49,9 @@ PEN_CX   = (PEN_X0 + PEN_X1) / 2 - 4   ; its middle (a sprite's top-left)
 PEN_CY   = (PEN_Y0 + PEN_Y1) / 2 - 4
 GATE_Y0  = 80
 GATE_Y1  = 111
-; the worn patch in front of the gate (sheepdog.bas, chars 10-11 x 5-6): a
-; sheep on it (a sprite's top-left, PATCH_X0 up to the gate) is drawn in,
-; K_PATCH, while the gate's open and the hiker isn't standing there. One out
-; past the gate (above, below or behind the pen) drifts back left, K_BACK,
-; and out of the lane behind it up or down, K_LANE
-PATCH_X0 = PEN_X0-20
-K_PATCH  = $20    ; (1/256 pixels a frame: a calm sheep walks at VWALK)
+; a sheep still out that's past the gate (above, below or behind the pen)
+; drifts back left, K_BACK, and out of the lane behind it up or down, K_LANE
+; (1/256 pixels a frame: a calm sheep walks at VWALK)
 K_BACK   = $20
 K_LANE   = $18
 
@@ -803,39 +799,15 @@ fs_pull1
     lda f_t+1
     jmp fs_add16
 
-; the pen's pulls on a sheep still out (into f_fx, f_fy): on the patch in
-; front of the open gate, in, and toward the gate's middle; out past the
-; gate (above, below or behind the pen), back left, and out of the lane
-; behind it toward the nearer end
+; the pen's pull on a sheep still out (into f_fx, f_fy): past the gate
+; (above, below or behind the pen), back left, and out of the lane behind it
+; toward the nearer end
 fs_pen
     ldx f_i
     lda fl_in,x
     bne pn_r
     lda f_cx
-    cmp #PATCH_X0
-    bcc pn_r
-    cmp #PEN_X0-3
-    bcs pn_past
-    lda f_cy
-    cmp #GATE_Y0-4
-    bcc pn_r
-    cmp #GATE_Y1-4+1
-    bcs pn_r
-    lda fl_gate
-    bne pn_r
-    lda hz_st          ; (the hiker standing in front of it: hazard.asm)
-    cmp #2
-    beq pn_r
-    lda #K_PATCH
-    ldx #0
-    jsr pn_add
-    lda #(GATE_Y0+GATE_Y1)/2-4
-    sec
-    sbc f_cy
-    ldx #2
-    jmp pn_add
-pn_past
-    cmp #PEN_X0        ; (its middle by the gatepost: neither)
+    cmp #PEN_X0        ; (its middle past the gatepost)
     bcc pn_r
     cmp #PEN_X1-8
     bcs pn_lane
@@ -1540,10 +1512,24 @@ fp_hi    = $6252
 fp_x     = $6253
 fp_y     = $6254
 fp_pw    = $6255
+fp_st    = $6257  ; the first plotted, a different one each frame
+fp_k     = $6258
 SHEEP_PW = (1 << 5) | sheep0_width_twoscompliment   ; palette 1
 RAM_PW   = (4 << 5) | sheep0_width_twoscompliment   ; a ram: palette 4,
 fl_plot                                               ; ram0-3 after sheep3
-    ldx #NSHEEP-1
+    ; (in turn from fp_st, 5 on each frame: a zone too full for MARIA's
+    ; time on a line loses the last few, so they flicker, not vanish)
+    lda fp_st
+    clc
+    adc #5
+    cmp #NSHEEP
+    bcc fp_st1
+    sbc #NSHEEP
+fp_st1
+    sta fp_st
+    tax
+    lda #NSHEEP
+    sta fp_k
 fp_l
     stx fp_i
     lda #SHEEP_PW
@@ -1594,7 +1580,11 @@ fp_s
 fp_n
     ldx fp_i
     dex
-    bpl fp_l
+    bpl fp_n2
+    ldx #NSHEEP-1
+fp_n2
+    dec fp_k
+    bne fp_l
     rts
 ; a header (fp_lo, A, fp_x) at the end of zone X's display list (if there's
 ; room)

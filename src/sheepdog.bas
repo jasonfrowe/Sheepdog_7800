@@ -29,7 +29,7 @@
  const LIMIT = 5
 
  characterset font
- alphachars ' !~#$%&~()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl'
+ alphachars ' !~#$%&~()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh'
 
  goto start
 
@@ -186,16 +186,15 @@ end
  goto main
 
  rem ** the field's screen: the pen (chars 12-17, rows 3-8; its gate rows
- rem ** 5-6 on the left, open or shut), the worn patch in front of the
- rem ** gate (chars 10-11, 'ij' over 'kl')
+ rem ** 5-6 on the left, open or shut)
 fieldscreen
  doublebuffer off
  clearscreen
  rem ** (the uprights one character each: blanks between would cost DMA)
  plotchars 'daaaae' 3 96 3
  plotchars 'c' 3 96 4 : plotchars 'c' 3 136 4
- plotchars 'ij' 3 80 5 : plotchars 'c' 3 136 5
- plotchars 'kl' 3 80 6 : plotchars 'c' 3 136 6
+ plotchars 'c' 3 136 5
+ plotchars 'c' 3 136 6
  if gate then plotchars 'c' 3 96 5 : plotchars 'c' 3 96 6
  plotchars 'c' 3 96 7 : plotchars 'c' 3 136 7
  plotchars 'faaaag' 3 96 8
@@ -248,13 +247,16 @@ input3
  jsr fl_frame
 end
  markd = INTIM
- asm
- jsr fl_plot
-end
+ rem ** the dog and the hazards first: a zone with too many in it for
+ rem ** MARIA's time on a line loses the last ones, and those are sheep
+ rem ** (a few different ones each frame: asm/flock.asm's fl_plot)
  plotsprite dog0 2 dgx dgy dgf
  if hkst then plotsprite hiker0 6 hkx hky hkf
  if wfst then plotsprite wolf0 5 wfx wfy wff
  if crst then plotsprite crow0 7 crx cry crf
+ asm
+ jsr fl_plot
+end
  marke = INTIM
 
  frm = frm + 1
