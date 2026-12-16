@@ -15,21 +15,24 @@
 
 NSHEEP   = 24
 STEER    = 2      ; sheep steered a frame (but 1 after a frame that ran
-BUSY     = 24     ; over BUSY of the RIOT's 29 ticks)
+BUSY     = 22     ; over BUSY of the RIOT's 29 ticks)
 NEAR     = 24     ; a neighbour: within NEAR pixels each way
 NMAX     = 6      ; neighbours counted at most
 SEP      = 8      ; too close: within SEP pixels each way
 K_SEP    = 24     ; separation: x (SEP - distance), in 1/256 pixels a frame
-FEAR     = 40     ; the dog's reach (its distance, in pixels)
-FEAR_LOW = 24     ; crouched
-FEAR_BRK = 72     ; barking
+FEAR     = 28     ; the dog walking up: sheep this near step calmly away
+STARTLE  = 12     ; and this near, they're startled: they scatter
+FEAR_LOW = 0      ; crouched: unseen
+FEAR_BRK = 80     ; a bark: an order. Those this near run straight away
+K_CMD    = $70    ; from the dog, K_CMD x 2 a frame, for CMD x 4 frames
+CMD      = 15
 ALARM    = 120    ; frames a sheep stays alarmed after the dog's near
 VRUN     = $00E0  ; top speeds: alarmed
 VWALK    = $0030  ; and calm
 D_RUN    = $0140  ; the dog: running
 D_DIAG   = $00E3  ; (diagonally, each way)
-D_SLOW   = $0060  ; crouched
-D_SLOWD  = $0044
+D_SLOW   = $00A0  ; crouched
+D_SLOWD  = $0071
 BARK     = 40     ; frames a bark carries
 EDGE     = 12     ; a sheep keeps this far off the field's edges
 WANDER   = 8      ; a calm sheep's chance of a wander, each steer (in 256)
@@ -83,6 +86,9 @@ fl_vyh   = $60E0
 fl_fr    = $6100  ; its frame (sheep0-3: bit 1 left, bit 0 grazing)
 fl_al    = $6120  ; alarmed: frames left
 fl_in    = $6140  ; in the pen
+fl_cmx   = $6180  ; a bark's order: the way to run (x, y: signed, K_CMD
+fl_cmy   = $61A0  ; long)
+fl_cmt   = $61C0  ; and for how long (4 frames: fl_census)
 
 ; the dog: one past the flock in its arrays (so mv_hold moves either)
 DOG      = NSHEEP
@@ -145,11 +151,49 @@ f_hr     = $624F  ; this sheep's reach for the dog (a ram's is less)
 f_inx    = $6256  ; this sheep's penned
 
 ; ---------------------------------------------------------------------
-; fl_init: the flock scattered over the left of the field, calm; the dog
-; at the bottom left
+; fl_init: the flock in four groups of six about the left of the field
+; (each group somewhere in its quarter of it), calm; the dog at the bottom
+; left
+fi_gx    = $6290  ; 4: the groups' corners
+fi_gy    = $6294
+fi_qx    .byte 4, 40, 4, 40
+fi_qy    .byte 18, 56, 100, 136
 fl_init
     lda #32
-; fl_init_at: the same, the flock from line A down (the title's lower)
+    jsr fl_init_at
+    ldx #3
+fg_l
+    lda M_RND
+    and #31
+    clc
+    adc fi_qx,x
+    sta fi_gx,x
+    lda M_RND
+    and #31
+    clc
+    adc fi_qy,x
+    sta fi_gy,x
+    dex
+    bpl fg_l
+    ldx #NSHEEP-1
+fg_s
+    txa
+    and #3
+    tay
+    lda M_RND
+    and #15
+    clc
+    adc fi_gx,y
+    sta fl_xh,x
+    lda M_RND
+    and #15
+    clc
+    adc fi_gy,y
+    sta fl_yh,x
+    dex
+    bpl fg_s
+    rts
+; fl_init_at: the flock scattered from line A down (the title's lower)
 fl_init_at
     sta f_t
     lda #0
@@ -175,6 +219,8 @@ fi_l
     sta fl_vyh,x
     sta fl_al,x
     sta fl_in,x
+    sta fl_stun,x
+    sta fl_cmt,x
     lda M_RND
     and #3
     sta fl_fr,x
@@ -238,6 +284,15 @@ ff_n
 ; fl_steer: sheep X turns toward where it wants to go
 fl_steer
     stx f_i
+    lda fl_stun,x      ; stunned (by the wolf: hazard.asm): stood still
+    beq fs_go
+    lda #0
+    sta fl_vxl,x
+    sta fl_vxh,x
+    sta fl_vyl,x
+    sta fl_vyh,x
+    rts
+fs_go
     lda fl_xh,x
     sta f_cx
     lda fl_yh,x
@@ -298,21 +353,31 @@ fs_next
     bpl fs_l
 fs_done
 
-    ; the dog: how far, which way (a ram hardly notices it till it barks)
+    ; the dog. Crouched, it's not seen at all; walking, those near step
+    ; calmly away (closer still, startled, they scatter); a bark is an
+    ; order: those in reach run straight away from it a while. A ram
+    ; heeds only a bark (and takes no alarm from the others: f_hr)
     ldx f_i
+    lda #FEAR
     cpx #2
     bcs fs_rr1
     lda fl_haz
     and #HZ_RAMS
-    beq fs_rr1
-    lda dg_bark
-    bne fs_rr1
+    beq fs_rr0
     lda #RAM_NEAR
-    bne fs_rr2
+    .byte $2C          ; (bit abs: skips the lda)
+fs_rr0
+    lda #FEAR
 fs_rr1
-    lda f_reach
-fs_rr2
     sta f_hr
+    lda dg_bark
+    bne fs_look
+    lda dg_b2
+    bne fs_hid
+    lda f_hr
+    cmp #RAM_NEAR
+    beq fs_hid
+fs_look
     ; a penned sheep doesn't see the dog through the fences: past the gate
     ; and not in the pen (fetching one from round it doesn't stir the pen)
     lda f_inx
@@ -353,34 +418,41 @@ fs_see
     sta f_fy
     sta f_fy+1
     lda T_LEN+1
-    bne fs_nofear
+    bne fs_hid
     lda T_LEN
-    cmp f_hr
-    bcs fs_nofear
-    ; within reach: alarmed, and running from it, the harder the closer
+    sta f_t+1
     ldx f_i
+    ldy dg_bark
+    beq fs_dwk
+    cmp #FEAR_BRK
+    bcs fs_hid
+    ; a bark: alarmed, and ordered away (fs_cmd)
     lda #ALARM
     sta fl_al,x
-    lda f_hr
+    lda #K_CMD
+    jsr fs_vec
+    lda T_X
+    sta fl_cmx,x
+    lda T_Y
+    sta fl_cmy,x
+    lda #CMD
+    sta fl_cmt,x
+    jmp fs_des
+fs_dwk
+    cmp #STARTLE
+    bcs fs_push
+    ; startled: alarmed, running off any way from it
+    lda #ALARM
+    sta fl_al,x
+    lda M_RND
+    and #63
     sec
-    sbc T_LEN          ; (reach - distance) x 8
-    sta f_t
-    lda #0
-    asl f_t
-    rol
-    asl f_t
-    rol
-    asl f_t
-    rol
-    sta T_X+1
-    lda f_t
-    sta T_X
-    lda #0
-    sta T_Y
-    sta T_Y+1
-    sta T_T
-    lda f_ang
-    sta T_T+1
+    sbc #32
+    clc
+    adc f_ang
+    sta f_ang
+    lda #$C0
+    jsr fs_vec
     lda T_X
     sta f_fx
     lda T_X+1
@@ -390,6 +462,26 @@ fs_see
     lda T_Y+1
     sta f_fy+1
     jmp fs_des
+fs_push
+    cmp f_hr
+    bcc fs_pu1
+    jmp fs_nofear
+fs_pu1
+    ; walked up on: a calm step away, (reach - distance) x 2 (at most
+    ; about half a walk: it's slow work without a bark)
+    lda f_hr
+    sec
+    sbc f_t+1
+    asl
+    jsr fs_vec
+    lda T_X
+    sta f_fx
+    lda T_X+1
+    sta f_fx+1
+    lda T_Y
+    sta f_fy
+    lda T_Y+1
+    sta f_fy+1
 fs_nofear
     ; a neighbour's alarm spreads, a little weaker (but not to a ram, its
     ; reach RAM_NEAR)
@@ -448,15 +540,11 @@ fs_des
     ldx #2
     jsr fs_add
 fs_nonb
-    ldx f_i            ; the flock's middle (penned: the pen's)
-    lda fl_in,x
+    ldx f_i            ; penned: to the pen's middle (one still out keeps
+    lda fl_in,x        ; to its neighbours only, so the groups stay apart)
     beq fs_mid
     lda #PEN_CX
     ldy #PEN_CY
-    bne fs_mid2
-fs_mid
-    lda fl_gx
-    ldy fl_gy
 fs_mid2
     sty f_dy
     ldx #0
@@ -466,6 +554,7 @@ fs_mid2
     sbc f_cy
     ldx #2
     jsr fs_pull1
+fs_mid
     ldx f_i
     lda fl_al,x
     bne fs_flee
@@ -495,6 +584,7 @@ fs_mid2
     lda T_Y+1
     sta f_fy+1
 fs_flee
+    jsr fs_cmd
     jsr fs_pen
     lda f_fx
     sta f_t
@@ -847,6 +937,45 @@ pn_p
 pn_r
     rts
 
+; (T_X, T_Y): A (0-255) at the angle f_ang
+fs_vec
+    sta T_X
+    lda #0
+    sta T_X+1
+    sta T_Y
+    sta T_Y+1
+    sta T_T
+    lda f_ang
+    sta T_T+1
+    rts
+
+; a bark's order (fl_cmx, fl_cmy), while it lasts, x 2 into the flight
+fs_cmd
+    ldx f_i
+    lda fl_cmt,x
+    beq fc_r0
+    lda fl_cmy,x
+    pha
+    lda fl_cmx,x
+    ldx #0
+    jsr fc_ad1
+    pla
+    ldx #2
+fc_ad1
+    ldy #0
+    asl
+    bcc fc_p
+    dey
+fc_p
+    clc
+    adc f_fx,x
+    sta f_fx,x
+    tya
+    adc f_fx+1,x
+    sta f_fx+1,x
+fc_r0
+    rts
+
 ; a push off the edges: A the position from the low edge (0 to the high
 ; edge's FIELD_W or FIELD_H, Y 0 or 2), into f_desx + Y
 fs_edge
@@ -1010,6 +1139,14 @@ fc_l
     lda #0
 fc_a
     sta fl_al,x
+    lda fl_stun,x      ; (and a stun, and a bark's order)
+    beq fc_st
+    dec fl_stun,x
+fc_st
+    lda fl_cmt,x
+    beq fc_ct
+    dec fl_cmt,x
+fc_ct
     ; in the pen?
     lda #0
     sta fl_in,x
@@ -1532,6 +1669,12 @@ fp_st1
     sta fp_k
 fp_l
     stx fp_i
+    lda fl_stun,x      ; stunned: it blinks
+    beq fp_v
+    lda fl_tick
+    and #4
+    bne fp_n
+fp_v
     lda #SHEEP_PW
     sta fp_pw
     lda fl_fr,x
@@ -1615,6 +1758,74 @@ fp_put
     tya
     sta dlend,x
 fp_r
+    rts
+
+; fl_plotx: the dog, and the hazards about, as fl_plot does the flock
+; (dog0, hiker0, wolf0, crow0: each in its palette; the hiker's 12 lines
+; tall, so it reaches the next zone sooner)
+px_lo    .byte <dog0, <hiker0, <wolf0, <crow0
+px_hi    .byte >dog0, >hiker0, >wolf0, >crow0
+px_pw    .byte (2 << 5) | dog0_width_twoscompliment, (6 << 5) | hiker0_width_twoscompliment
+         .byte (5 << 5) | wolf0_width_twoscompliment, (7 << 5) | crow0_width_twoscompliment
+px_nx    .byte 17-8, 17-12, 17-8, 17-8   ; from this line of its zone, into the next
+fl_plotx
+    ldy #0
+px_l
+    sty fp_k
+    tya
+    beq px_on          ; (the dog's always out)
+    lda hz_st-1,y
+    beq px_n
+px_on
+    lda px_pw,y
+    sta fp_pw
+    lda dg_fr          ; its frame: the dog's own, the others' in the arrays
+    cpy #0
+    beq px_f
+    tya
+    clc
+    adc #DOG
+    tax
+    lda fl_fr,x
+px_f
+    asl
+    clc
+    adc px_lo,y
+    sta fp_lo
+    tya
+    clc
+    adc #DOG
+    tax
+    lda fl_xh,x
+    sta fp_x
+    lda fl_yh,x
+    sta fp_y
+    lsr
+    lsr
+    lsr
+    lsr
+    tax
+    lda fp_y
+    and #15
+    ora px_hi,y
+    jsr fp_put
+    ldy fp_k
+    lda fp_y
+    and #15
+    cmp px_nx,y
+    bcc px_n
+    ora px_hi,y
+    sec
+    sbc #16
+    inx
+    cpx #WZONECOUNT
+    bcs px_n
+    jsr fp_put
+px_n
+    ldy fp_k
+    iny
+    cpy #4
+    bne px_l
     rts
 
 ; fl_title: the title's two lines for field A (0 to NFIELDS-1, save.asm):

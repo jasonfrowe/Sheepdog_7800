@@ -2,7 +2,8 @@
 -- fresh field; a bark scattering the flock; the dog crouched, creeping up
 -- on it; the flock driven in at the gate; all penned, the gate shut; the
 -- title, with the best time; time up; then each hazard on its field (the
--- hiker at the gate, the wolf, the crow over the flock) and the storm,
+-- hiker at the gate, the wolf over a sheep it's caught, the crow landed
+-- by the flock) and the storm,
 -- with the rams. The scenes are set up in RAM (as
 -- tools/emu/flocktest.lua and gametest.lua do), and the emulation is
 -- deterministic, so they're always the same pictures. Snapshots are named
@@ -23,7 +24,7 @@ local function put(mm, i, x, y)
   mm:write_u8(0x6000 + i, 0); mm:write_u8(0x6020 + i, x)
   mm:write_u8(0x6040 + i, 0); mm:write_u8(0x6060 + i, y)
   for a = 0x6080, 0x60E0, 0x20 do mm:write_u8(a + i, 0) end
-  if i < 24 then mm:write_u8(0x6120 + i, 0) end
+  if i < 24 then mm:write_u8(0x6120 + i, 0); mm:write_u8(0x6160 + i, 0); mm:write_u8(0x61C0 + i, 0) end  -- (calm: no alarm, stun or order)
 end
 local function dog(mm, x, y) put(mm, 24, x, y) end
 -- the flock in a block (6 x 4, 7 pixels apart) from (x, y)
@@ -62,10 +63,11 @@ local steps = {
     return dt == 40
   end,
   function(dt, held, mm) -- crouched, it creeps up on a calm flock
-    if dt == 1 then block(mm, 34, 72); dog(mm, 100, 92) end
-    if dt > 2 and dt < 120 then held["P1 Left"] = true; held["P1 Button 2"] = true end
-    if dt == 116 then shot("crouch") end
-    return dt == 120
+    -- (once the last scene's bark is over)
+    if dt == 40 then block(mm, 34, 72); dog(mm, 100, 92) end
+    if dt > 42 and dt < 160 then held["P1 Left"] = true; held["P1 Button 2"] = true end
+    if dt == 140 then shot("crouch") end
+    return dt == 160
   end,
   function(dt, held, mm) -- the flock gathered in front of the gate, driven in
     if dt == 1 then block(mm, 40, 78); dog(mm, 8, 92) end
@@ -82,10 +84,13 @@ local steps = {
         local px, py = mm:read_u8(0x6038), mm:read_u8(0x6078)
         if math.abs(wx - px) > 2 then held[wx > px and "P1 Right" or "P1 Left"] = true end
         if math.abs(wy - py) > 2 then held[wy > py and "P1 Down" or "P1 Up"] = true end
+        -- (and a bark a second, once in place: the order to go)
+        if math.abs(wx - px) <= 6 and math.abs(wy - py) <= 6 and dt > (s.lastb or 0) + 60 then s.lastb = dt end
+        if s.lastb and dt < s.lastb + 3 then held["P1 Button 1"] = true end
       end
     end
     -- (most in, the last few at the gate)
-    if mm:read_u8(0x6210) >= 18 or dt == 330 then shot("drive"); return true end
+    if mm:read_u8(0x6210) >= 18 or dt == 330 then shot("drive"); s = {}; return true end
   end,
   function(dt, held, mm) -- a fresh field (Reset), then all penned at 1:47: the gate shuts
     if dt >= 2 and dt < 6 then held["Reset"] = true end
@@ -113,16 +118,21 @@ local steps = {
     if not s.at and st(mm, 0) == 2 then s.at = dt end
     if s.at and dt == s.at + 40 then shot("hiker"); s = {}; return true end
   end,
-  function(dt, held, mm) -- the hillside: the wolf at the flock
+  function(dt, held, mm) -- the hillside: the wolf over a sheep it's caught
     start(mm, held, dt, 2, 1)
     if dt == 20 then block(mm, 50, 80); dog(mm, 90, 170) end
-    if dt == 64 then shot("wolf"); return true end
+    if not s.c and dt > 30 then
+      for i = 0, 23 do if mm:read_u8(0x6160 + i) > 0 then s.c = dt end end
+    end
+    -- (a stunned sheep blinks: shown while bit 2 of fl_tick is clear)
+    if s.c and dt > s.c + 20 and mm:read_u8(0x6211) % 8 < 4 then shot("wolf"); s = {}; return true end
+    if dt == 900 then shot("wolf"); s = {}; return true end
   end,
-  function(dt, held, mm) -- the moor: the crow round the flock
+  function(dt, held, mm) -- the moor: the crow landed by the flock
     start(mm, held, dt, 3, 2)
     if dt == 20 then block(mm, 40, 100); dog(mm, 8, 180) end
-    if not s.round and st(mm, 2) == 2 then s.round = dt end
-    if s.round and dt == s.round + 24 then shot("crow"); s = {}; return true end
+    if not s.down and dt > 30 and mm:read_u8(0x6282) == 1 then s.down = dt end
+    if (s.down and dt == s.down + 20) or dt == 1200 then shot("crow"); s = {}; return true end
   end,
   function(dt, held, mm) -- the storm: the rams (tan), half the flock in
     start(mm, held, dt, 4, 0)

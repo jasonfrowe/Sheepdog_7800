@@ -1,12 +1,16 @@
 -- The flock, headless (tools/test_flock.sh): set scenes, each checked.
 --   calm:  the dog parked at the bottom, 20 s: the flock's middle mustn't
 --          drift (under 8 pixels)
---   flee:  the dog runs left at the flock from the right, 3 s: the flock's
---          middle goes left (15 pixels or more)
+--   walk:  the dog walks up to the flock from the right and stops, 3 s:
+--          it steps aside (under 10 pixels), none alarmed; then a bark:
+--          16 or more alarmed, its middle goes left 15 pixels or more
+--   crouch: crouched, the dog creeps right up to a calm flock: none's
+--          alarmed
 --   lane:  6 calm in the lane behind the pen, 15 s: none still there
 --   drive: the flock gathered in front of the gate, the dog driving it
 --          from behind (steering it to the gate's line, and stopping
---          short of the gate), 12 s: 20 or more penned
+--          short of the gate), 12 s, twice: walking only, then barking
+--          too; barking, 20 or more penned, and more than walking
 --   speed: all through, the game's frames counted against the screen's
 --          (under 60 slow in all)
 -- Prints each check and the frame budget (sheepdog.bas: the RIOT's T1024T
@@ -32,12 +36,18 @@ local function put(mm, i, x, y)
   mm:write_u8(0x6000 + i, 0); mm:write_u8(0x6020 + i, x)
   mm:write_u8(0x6040 + i, 0); mm:write_u8(0x6060 + i, y)
   for a = 0x6080, 0x60E0, 0x20 do mm:write_u8(a + i, 0) end
-  if i < 24 then mm:write_u8(0x6120 + i, 0) end
+  if i < 24 then mm:write_u8(0x6120 + i, 0); mm:write_u8(0x6160 + i, 0); mm:write_u8(0x61C0 + i, 0) end  -- (calm: no alarm, stun or order)
 end
 local function dog(mm, x, y) put(mm, 24, x, y) end
 -- the flock in a block (6 x 4, 7 pixels apart) from (x, y)
 local function block(mm, x, y)
   for i = 0, 23 do put(mm, i, x + (i % 6) * 7, y + (i // 6) * 7) end
+end
+
+local function alarmed(mm)
+  local n = 0
+  for i = 0, 23 do if mm:read_u8(0x6120 + i) > 0 then n = n + 1 end end
+  return n
 end
 
 local failed, slow = 0, 0
@@ -49,6 +59,42 @@ end
 local START = 200
 local f, t0, si = 0, 0, 1
 local st = {}
+-- the drive: the flock gathered in front of the gate, the dog behind it,
+-- 12 s; walking only, or barking too (a bark a second, once in place)
+local function drive(barks)
+  return function(dt, held, mm)
+    if dt == 1 then block(mm, 40, 78); dog(mm, 8, 92) end
+    if dt > 1 then
+      -- behind the middle of those still out, and off its line to the
+      -- gate's on the far side, so they're steered to it
+      local sx, sy, n = 0, 0, 0
+      for i = 0, 23 do
+        if mm:read_u8(0x6140 + i) == 0 then sx = sx + mm:read_u8(0x6020 + i); sy = sy + mm:read_u8(0x6060 + i); n = n + 1 end
+      end
+      if n > 0 then
+        sx, sy = sx / n, sy / n
+        local wx, wy = math.min(sx - 22, 84), sy + (sy - 92)
+        local px, py = mm:read_u8(0x6038), mm:read_u8(0x6078)
+        if math.abs(wx - px) > 2 then held[wx > px and "P1 Right" or "P1 Left"] = true end
+        if math.abs(wy - py) > 2 then held[wy > py and "P1 Down" or "P1 Up"] = true end
+        if barks and math.abs(wx - px) <= 6 and math.abs(wy - py) <= 6 and dt > (st.lastb or 0) + 60 then st.lastb = dt end
+        if st.lastb and dt < st.lastb + 3 then held["P1 Button 1"] = true end
+      end
+    end
+    if dt == 720 then
+      local p = mm:read_u8(0x6210)
+      if barks then
+        check("drive", p >= 20 and p > st.walked, string.format("barking, %d penned (walking only, %d)", p, st.walked))
+      else
+        st.walked = p
+      end
+      st.lastb = nil
+      snap()
+      return true
+    end
+  end
+end
+
 local steps = {
   function(dt, held, mm) -- calm
     if dt == 1 then block(mm, 30, 60); dog(mm, 76, 184) end
@@ -62,13 +108,37 @@ local steps = {
       return true
     end
   end,
-  function(dt, held, mm) -- flee
+  function(dt, held, mm) -- walk: the dog walks up to the flock and stops; it steps aside, no more
     if dt == 1 then block(mm, 40, 70); dog(mm, 140, 80) end
     if dt == 2 then st.x = middle(mm) end
-    if dt > 2 then held["P1 Left"] = true end
+    if dt > 2 and mm:read_u8(0x6038) > 98 then held["P1 Left"] = true end
     if dt == 180 then
       local x = middle(mm)
-      check("flee", st.x - x >= 15, string.format("the middle went from x %.0f to %.0f", st.x, x))
+      check("walk", math.abs(st.x - x) < 10 and alarmed(mm) == 0,
+        string.format("the middle went from x %.0f to %.0f; %d alarmed", st.x, x, alarmed(mm)))
+      st.x = x
+    end
+    -- then a bark: an order, they run off left
+    if dt >= 180 and dt < 183 then held["P1 Button 1"] = true end
+    if dt == 200 then st.al = alarmed(mm) end
+    if dt == 300 then
+      local x = middle(mm)
+      check("bark", st.x - x >= 15 and st.al >= 16,
+        string.format("the middle went from x %.0f to %.0f; %d alarmed", st.x, x, st.al))
+      st.al = nil
+      snap()
+      return true
+    end
+  end,
+  function(dt, held, mm) -- crouch: crouched, the dog creeps right up; none stirs
+    if dt == 1 then block(mm, 40, 70); dog(mm, 120, 80) end
+    if dt == 2 then st.x, st.y = middle(mm) end
+    if dt > 2 then held["P1 Button 2"] = true; if mm:read_u8(0x6038) > 84 then held["P1 Left"] = true end end
+    if dt > 8 then st.al = math.max(st.al or 0, alarmed(mm)) end  -- (after the last scene's die down)
+    if dt == 240 then
+      check("crouch", st.al == 0 and mm:read_u8(0x6038) <= 86,
+        string.format("the dog crept up to x %d (the flock's edge 83); at most %d alarmed", mm:read_u8(0x6038), st.al))
+      st.al = nil
       snap()
       return true
     end
@@ -92,30 +162,8 @@ local steps = {
       return true
     end
   end,
-  function(dt, held, mm) -- drive
-    if dt == 1 then block(mm, 40, 78); dog(mm, 8, 92) end
-    if dt > 1 then
-      -- behind the middle of those still out, and off its line to the
-      -- gate's on the far side, so they're steered to it
-      local sx, sy, n = 0, 0, 0
-      for i = 0, 23 do
-        if mm:read_u8(0x6140 + i) == 0 then sx = sx + mm:read_u8(0x6020 + i); sy = sy + mm:read_u8(0x6060 + i); n = n + 1 end
-      end
-      if n > 0 then
-        sx, sy = sx / n, sy / n
-        local wx, wy = math.min(sx - 22, 84), sy + (sy - 92)
-        local px, py = mm:read_u8(0x6038), mm:read_u8(0x6078)
-        if math.abs(wx - px) > 2 then held[wx > px and "P1 Right" or "P1 Left"] = true end
-        if math.abs(wy - py) > 2 then held[wy > py and "P1 Down" or "P1 Up"] = true end
-      end
-    end
-    if dt == 720 then
-      local p = mm:read_u8(0x6210)
-      check("drive", p >= 20, string.format("%d penned", p))
-      snap()
-      return true
-    end
-  end,
+  drive(false),
+  drive(true),
 }
 
 local tacc, tn, tlast = {0, 0, 0, 0, 0, 0, 0}, 0, -1

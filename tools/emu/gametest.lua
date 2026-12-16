@@ -29,6 +29,7 @@ local function put(mm, i, x, y)
   mm:write_u8(0x6000 + i, 0); mm:write_u8(0x6020 + i, x)
   mm:write_u8(0x6040 + i, 0); mm:write_u8(0x6060 + i, y)
   for a = 0x6080, 0x60E0, 0x20 do mm:write_u8(a + i, 0) end
+  if i < 24 then mm:write_u8(0x6120 + i, 0); mm:write_u8(0x6160 + i, 0); mm:write_u8(0x61C0 + i, 0) end  -- (calm: no alarm, stun or order)
 end
 -- sheep 0 to n-1 in the pen (a sprite's top-left: x 104-128, y 64-124)
 local function pen(mm, n)

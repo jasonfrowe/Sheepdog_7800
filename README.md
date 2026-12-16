@@ -5,8 +5,8 @@ A game for the Atari 7800 and the
 (an FPGA cart with a fixed-point and CORDIC co-processor). You're a border
 collie herding a flock of 24 sheep into a pen. Every sheep follows the
 flocking rules each frame: it stays near the others, goes their way, keeps
-out from under their feet, and runs from the dog. Bark to scatter them;
-crouch to creep up without a fuss.
+out from under their feet, and steps away from the dog. The bark is how
+you give orders; crouch to creep round them unseen.
 
 [![The storm field: the flock, the dog, the hiker, a ram and the pen. Click to play it in your browser](docs/sheepdog_field.png)](https://jasonfrowe.github.io/Sheepdog_7800/)
 
@@ -17,18 +17,22 @@ an Atari 7800 emulator with the AstroCart's math unit.
 
 **[The manual](docs/manual/Sheepdog_Manual_5x7.pdf)** (a 5 x 7 inch booklet).
 
-**Status:** prototype, step 4. Pen all 24, against the clock: in through
+**Status:** prototype, step 5. Pen all 24, against the clock: in through
 the gate on the pen's left (those that stray round the pen slowly wander
 back out). The gate shuts
 behind the last one and the clock stops; at 5:00 it's time up. Steer the
-dog with the stick. Button 1 barks: they run from further off. Hold button
-2 to crouch: slow, and they hardly notice you. Reset starts the field
+dog with the stick: walking up, it only nudges them (run into them and
+they scatter). Button 1 barks, an order: the sheep near run straight away
+from the dog for a second. Hold button 2 to crouch: the sheep ignore you.
+The flock starts in four groups. Reset starts the field
 again.
 
 Five fields, picked on the title, each adding one thing: the meadow (the
-flock alone), the footpath (a hiker who stands in the gateway), the
-hillside (a wolf that hunts the flock), the moor (a crow that circles it)
-and the storm (all of them, and two rams who hardly notice the dog). A bark
+flock alone), the footpath (a hiker who keeps coming back to stand in
+the gateway), the hillside (a wolf that catches sheep and takes three
+barks to drive off), the moor (a crow that darts about the flock and
+leaves only when the dog reaches it on the ground)
+and the storm (all of them, and two rams who heed only a bark). A bark
 sends a hazard off. Nothing gets a penned sheep back out. Each field's best
 time is saved on a SaveKey (in the browser, as one).
 

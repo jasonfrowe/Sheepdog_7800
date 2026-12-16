@@ -250,11 +250,8 @@ end
  rem ** the dog and the hazards first: a zone with too many in it for
  rem ** MARIA's time on a line loses the last ones, and those are sheep
  rem ** (a few different ones each frame: asm/flock.asm's fl_plot)
- plotsprite dog0 2 dgx dgy dgf
- if hkst then plotsprite hiker0 6 hkx hky hkf
- if wfst then plotsprite wolf0 5 wfx wfy wff
- if crst then plotsprite crow0 7 crx cry crf
  asm
+ jsr fl_plotx
  jsr fl_plot
 end
  marke = INTIM

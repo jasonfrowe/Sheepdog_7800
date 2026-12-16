@@ -12,11 +12,11 @@
       "[↑] [↓] [←] [→]"
     ],
     [
-      "Bark (they run from further off; it sends off a hiker, crow or wolf)",
+      "Bark: an order (they run straight away from you; it drives back a hiker, crow or wolf)",
       "[Z]"
     ],
     [
-      "Crouch (slow; they hardly notice you)",
+      "Crouch (they ignore you: creep round them)",
       "hold [X]"
     ],
     [
@@ -34,7 +34,7 @@
   ],
   "about": [
     "You're a border collie, and the flock is 24 sheep that each follow the flocking rules every frame: stay near the others, go their way, keep out from under their feet, run from the dog. A frightened flock bunches; alarm spreads through it; calm sheep wander off to graze. Pen all 24 against the clock: the gate shuts behind the last, and the music, on two POKEYs, builds as the pen fills.",
-    "Five fields, each adding one thing: a quiet meadow, a footpath where a hiker stands in the gateway, a hillside with a wolf, a moor with a crow, and a storm with all of them and two rams who won't be hurried. Your best time on each is kept in the browser, as on a SaveKey.",
+    "Five fields, each adding one thing: a quiet meadow, a footpath where a hiker keeps standing in the gateway, a hillside with a wolf that catches sheep, a moor with a crow that only leaves if you catch it landed, and a storm with all of them and two rams who won't be hurried. Your best time on each is kept in the browser, as on a SaveKey.",
     "Built for the AstroCart: its math unit does each sheep's divides, distances and turns, dozens a frame, more than a stock 6502 could. The <a href=\"https://github.com/jasonfrowe/Sheepdog_7800/blob/main/docs/manual/Sheepdog_Manual_5x7.pdf\">manual</a> tells all; <a href=\"https://github.com/jasonfrowe/Sheepdog_7800/blob/main/docs/DESIGN.md\">the design</a> says where it's going."
   ],
   "repo": "https://github.com/jasonfrowe/Sheepdog_7800",

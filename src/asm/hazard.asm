@@ -1,22 +1,29 @@
-; The field's hazards (docs/DESIGN.md): the hiker, the wolf and the crow,
-; each away, then coming, staying a while, and leaving; and the rams in the
-; flock (fl_steer, fl_plot). Which a field has, and how soon they come,
-; hz_init. They're in the flock's arrays after the dog (so mv_hold holds
-; them at the field's edges and the fence too), and a sheep runs from them
-; as from the dog (fs_hazards), but never a penned one: nothing gets the
-; flock back out of the pen.
+; The field's hazards (docs/DESIGN.md): the hiker, the wolf and the crow;
+; and the rams in the flock (fl_steer, fl_plot). Which a field has, and
+; how soon they come, hz_init. They're in the flock's arrays after the dog
+; (so mv_hold holds them at the field's edges and the fences too), and a
+; sheep runs from them as from the dog (fs_hazards), but never a penned
+; one: nothing gets the flock back out of the pen.
 ;
-;   the hiker  walks from the left edge to the gate and stands in front of
-;              it, which turns the sheep away; then walks off up or down
-;   the wolf   comes in from the left and hunts the middle of the flock
-;              still out: they bolt from it, from far off; then runs off
-;   the crow   flies down from the top and circles over the flock, which
-;              scatters under it; then flies off up
+;   the hiker  walks in from the left to the gate and stands in front of
+;              it, which turns the sheep away. A bark (or the dog running
+;              into it) sends it off up or down the fence, dazed a while;
+;              then it comes back. It stays all the field.
+;   the wolf   comes in from the left and hunts the nearest sheep still
+;              out; one it catches is stunned (fl_stun: it stands, and
+;              blinks) while the wolf stands over it. A bark knocks it
+;              back; the third drives it off, till the next.
+;   the crow   darts about the flock, quick, and now and then lands near
+;              it. A bark sends it flapping off, but it comes back; only
+;              the dog reaching it while it's down drives it off, till the
+;              next.
 ;   the rams   two of the flock (sheep 0 and 1) that hardly notice the dog
 ;              till it barks, or is right on top of them
 ;
-; A bark near one (or the dog running right up to it, not crouched) sends
-; it off at once. Timers count every 8 frames.
+; States (hz_st): 0 away, 1 on its way (coming, hunting, flying), 2 there
+; (at the gate, over its prey, landing and down), 3 leaving (off the
+; field: gone till the next), 4 knocked back (dazed, scattered). Timers
+; count every 8 frames.
 
 HIKER    = NSHEEP+1        ; their places in the flock's arrays
 WOLF     = NSHEEP+2
@@ -26,27 +33,44 @@ HZ_WOLF  = 2
 HZ_CROW  = 4
 HZ_RAMS  = 8
 HZ_FAST  = 16              ; sooner, and a faster wolf
-SHOO_BRK = 64              ; a bark sends one off from this far
-SHOO_RUN = 16              ; the dog running right up to one
+SHOO_BRK = 64              ; a bark reaches one this far
+SHOO_RUN = 16              ; the dog running into one
+TOUCH    = 12              ; the dog reaching the crow, down
 RAM_NEAR = 14              ; a ram's reach for the dog, till it barks
 GATE_HX  = PEN_X0-20       ; where the hiker stands (a sprite's top-left)
 GATE_HY  = 88
-ORBIT    = 20              ; the crow's circle round the flock's middle
+HZ_XMAX  = PEN_X0-12       ; the hazards keep this side of the pen
+DAZE     = 24              ; the hiker dazed (8 frames)
+KNOCK    = 10              ; the wolf knocked back
+FEED     = 10              ; the wolf over its prey
+STUN     = 60              ; a caught sheep stunned (4 frames: fl_census)
+WOLF_HP  = 3               ; barks to drive the wolf off
+CATCH    = 6               ; the wolf this near its prey (each way) catches it
+FLY      = 24              ; the crow flying before it lands (and 0-31 more)
+DOWN     = 28              ; down
+SCATTER  = 14              ; scattered by a bark
 
 fl_haz   = $621A
-hz_st    = $6270   ; 3: the hiker's, the wolf's, the crow's state: 0 away,
-                   ; 1 coming, 2 staying, 3 leaving
+fl_stun  = $6160   ; 24: a sheep stunned (4 frames left: fl_census)
+hz_st    = $6270   ; 3: the hiker's, the wolf's, the crow's state (above)
 hz_t     = $6273   ; 3: their timers (every 8 frames)
-hz_lx    = $6276   ; 3: where it's leaving for
+hz_lx    = $6276   ; 3: where it's going (leaving, knocked back, darting)
 hz_ly    = $6279   ; 3
-hz_sp    = $627C   ; 3: its speed leaving (hz_spl's index)
+hz_sp    = $627C   ; 3: its speed going there (hz_spl's index)
 hz_k     = $627F   ; the one moving (0-2)
 hz_tx    = $6280   ; where it's going
 hz_ty    = $6281
-hz_ang   = $6282   ; the crow's way round
+hz_ang   = $6282   ; the crow's down (not just landing)
 hz_d     = $6283   ; its distance from there
 hz_j     = $6284
 hz_ev    = $6285   ; an effect to play (sfx.asm's SFX_*: sheepdog.bas)
+hz_hit   = $6286   ; 3: the dog's run into it (once till it's clear)
+hz_hp    = $6289   ; the wolf: barks still to drive it off
+hz_prey  = $628A   ; its prey ($FF: none)
+hz_pd    = $628B   ; the nearest found so far this round (of 8 frames)
+hz_pi    = $628C   ; (and which)
+hz_bx    = $628D   ; hz_away's start
+hz_by    = $628E
 
 ; speeds (8.8 pixels a frame): hz_spl / hz_sph's index
 SP_HIKE  = 0
@@ -55,22 +79,23 @@ SP_WOLF  = 2
 SP_WOLFF = 3
 SP_RUN   = 4
 SP_CROW  = 5
-hz_spl   .byte <$0050, <$00C0, <$00B0, <$00D0, <$0180, <$0100
-hz_sph   .byte >$0050, >$00C0, >$00B0, >$00D0, >$0180, >$0100
+SP_FLAP  = 6
+hz_spl   .byte <$0050, <$00C0, <$00D0, <$00F0, <$0180, <$0180, <$0200
+hz_sph   .byte >$0050, >$00C0, >$00D0, >$00F0, >$0180, >$0180, >$0200
 
-; a field's hazards, and their timers (8 frames): the first's wait, the
-; wait between (and a random 0-63 more), how long one stays; HZ_FAST's
-; waits in the second half
+; a field's hazards, and their timers (8 frames): the first's wait, and
+; the wait for the next after one's gone (and a random 0-63 more); HZ_FAST's
+; in the second half
 hz_flags .byte 0, HZ_HIKER, HZ_HIKER|HZ_WOLF, HZ_HIKER|HZ_WOLF|HZ_CROW
          .byte HZ_HIKER|HZ_WOLF|HZ_CROW|HZ_RAMS|HZ_FAST
-hz_first .byte 75, 110, 150, 60, 75, 90
-hz_next  .byte 150, 190, 150, 110, 130, 100
-hz_stay  .byte 45, 90, 50
+hz_first .byte 40, 60, 50, 24, 36, 30
+hz_next  .byte 60, 80, 60, 40, 50, 40
 hz_bit   .byte HZ_HIKER, HZ_WOLF, HZ_CROW
 hz_ix    .byte HIKER, WOLF, CROW
 hz_reach .byte 28, 56, 24   ; how far the sheep run from them
+hz_reach2 .byte 56, 112, 48
 hz_sin   .byte SFX_HIKER, SFX_WOLF, SFX_CROW              ; coming
-hz_soff  .byte SFX_HIKER_OFF, SFX_WOLF_OFF, SFX_CROW_OFF  ; sent off
+hz_soff  .byte SFX_HIKER_OFF, SFX_WOLF_OFF, SFX_CROW_OFF  ; barked at
 
 ; ---------------------------------------------------------------------
 ; hz_init: field A's hazards, all away, the first on its way; hz_off: none
@@ -82,6 +107,7 @@ hz_init
 hi_l
     lda #0
     sta hz_st,y
+    sta hz_hit,y
     tya
     jsr hz_fast
     lda hz_first,x
@@ -119,6 +145,17 @@ hz_l
     lda hz_bit,x
     and fl_haz
     beq hz_n
+    lda hz_st,x        ; all penned, the gate shut: any about leave
+    beq hz_go
+    cmp #3
+    beq hz_go
+    lda fl_gate
+    beq hz_go
+    lda hz_ix,x
+    tax
+    jsr hz_gone
+hz_go
+    ldx hz_k
     lda hz_jl,x
     sta f_t
     lda hz_jh,x
@@ -136,6 +173,7 @@ hz_jmp
 hz_jl    .byte <hz_hiker, <hz_wolf, <hz_crow
 hz_jh    .byte >hz_hiker, >hz_wolf, >hz_crow
 
+; ---------------------------------------------------------------------
 ; the hiker
 hz_hiker
     ldx #HIKER
@@ -152,19 +190,54 @@ hz_hiker
     jmp hz_come
 hk_on
     cmp #3
-    beq hk_go
-    jsr hz_shoo
-    bcc hk_stay
-    ; off up or down, away from the dog, hurrying
+    bne hk_1
+    jmp hz_leave
+hk_1
+    cmp #4
+    bne hk_2
+    jsr hz_to          ; dazed: off up or down the fence, then stood
+    cmp #2
+    bcs hk_dz
+    lda #4
+    sta fl_fr,x
+hk_dz
+    jsr hz_tick
+    bne hk_r
+    lda #1             ; and back
+    sta hz_st
+    rts
+hk_2
+    jsr hz_hitp
+    bcc hk_3
+    ; barked at: dazed, off up or down the fence away from the dog
+    lda fl_xh,x
+    sta hz_lx
+    lda fl_yh,x
+    cmp dg_yh
+    bcc hk_up
+    adc #48-1          ; (C set)
+    cmp #185
+    bcc hk_y
+    lda #184
+    bne hk_y
+hk_up
+    sbc #48-1          ; (C clear: 48)
+    bcc hk_y0
+    cmp #FIELD_Y
+    bcs hk_y
+hk_y0
+    lda #FIELD_Y
+hk_y
+    sta hz_ly
     lda #SP_HURRY
     sta hz_sp
-    lda dg_yh
-    cmp fl_yh,x
-    lda #FIELD_Y
-    bcs hk_off
-    lda #184
-    bne hk_off
-hk_stay
+    lda #DAZE
+    sta hz_t
+    lda #4
+    sta hz_st
+hk_r
+    rts
+hk_3
     lda hz_st
     cmp #2
     beq hk_at
@@ -178,32 +251,13 @@ hk_stay
     bcs hk_r
     lda #2             ; there: it stands
     sta hz_st
-    lda hz_stay
-    sta hz_t
-hk_r
     rts
 hk_at
     lda #4             ; standing in the gate
     sta fl_fr,x
-    jsr hz_tick
-    bne hk_r
-    lda #SP_HIKE       ; then off, up or down, whichever's nearer
-    sta hz_sp
-    lda fl_yh,x
-    cmp #100
-    lda #FIELD_Y
-    bcc hk_off
-    lda #184
-hk_off
-    sta hz_ly
-    lda fl_xh,x
-    sta hz_lx
-    lda #3
-    sta hz_st
     rts
-hk_go
-    jmp hz_leave
 
+; ---------------------------------------------------------------------
 ; the wolf
 hz_wolf
     ldx #WOLF
@@ -211,15 +265,18 @@ hz_wolf
     bne wf_on
     jsr hz_wait
     bcc wf_r
+    lda #WOLF_HP
+    sta hz_hp
+    lda #$FF
+    sta hz_prey
+    sta hz_pd
     lda #0             ; in at the left edge
     sta fl_xh,x
     lda M_RND
     and #127
     clc
     adc #32
-    jsr hz_come
-    lda hz_stay+1
-    sta hz_t+1
+    jmp hz_come
 wf_r
     rts
 wf_on
@@ -227,19 +284,55 @@ wf_on
     bne wf_1
     jmp hz_leave
 wf_1
-    jsr hz_shoo
-    bcs wf_off
-    jsr hz_tick
-    beq wf_off
-    ; hunting: the middle of the flock still out (this side of the fence)
+    cmp #4
+    bne wf_2
+    jsr hz_to          ; knocked back
+    jmp wf_tk
+wf_2
+    jsr hz_hitp
+    bcc wf_3
+    dec hz_hp          ; barked at: the last bark drives it off
+    bne wf_kn
+    jmp hz_gone
+wf_kn
+    lda #48            ; knocked back
+    jsr hz_flee
+    lda #SP_RUN
+    sta hz_sp+1
+    lda #KNOCK
+    sta hz_t+1
+    lda #4
+    sta hz_st+1
+    rts
+wf_3
+    lda hz_st+1
+    cmp #2
+    bne wf_hunt
+wf_tk
+    jsr hz_tick        ; over its prey (or knocked back): a while
+    bne wf_r
+    lda #1
+    sta hz_st+1
+    rts
+wf_hunt
+    jsr wf_look
+    ; its prey, or (none) the flock's middle
+    ldy hz_prey
+    bmi wf_mid
+    lda fl_xh,y
+    ldx fl_yh,y
+    jmp wf_t
+wf_mid
     lda fl_gx
-    cmp #PEN_X0-24
-    bcc wf_t
-    lda #PEN_X0-24
+    ldx fl_gy
 wf_t
+    cmp #HZ_XMAX
+    bcc wf_t1
+    lda #HZ_XMAX
+wf_t1
     sta hz_tx
-    lda fl_gy
-    sta hz_ty
+    stx hz_ty
+    ldx #WOLF
     lda #HZ_FAST
     and fl_haz
     beq wf_s
@@ -247,33 +340,100 @@ wf_t
 wf_s
     clc
     adc #SP_WOLF
-    jmp hz_walk
-wf_off
-    ; off, running: left, or (the dog to its left) up or down
-    lda #SP_RUN
-    sta hz_sp+1
-    lda #3
-    sta hz_st+1
-    lda dg_xh
-    cmp fl_xh,x
-    bcc wf_ud
+    jsr hz_walk
+    ; caught?
+    ldy hz_prey
+    bmi wf_r2
+    lda fl_xh,y
+    sec
+    sbc fl_xh,x
+    clc
+    adc #CATCH
+    cmp #CATCH*2+1
+    bcs wf_r2
+    lda fl_yh,y
+    sec
+    sbc fl_yh,x
+    clc
+    adc #CATCH
+    cmp #CATCH*2+1
+    bcs wf_r2
+    lda fl_in,y
+    bne wf_r2
+    lda #STUN          ; stunned, still
+    sta fl_stun,y
     lda #0
-    sta hz_lx+1
-    lda fl_yh,x
-    sta hz_ly+1
+    sta fl_vxl,y
+    sta fl_vxh,y
+    sta fl_vyl,y
+    sta fl_vyh,y
+    lda #$FF
+    sta hz_prey
+    lda #SFX_WOLF
+    sta hz_ev
+    lda #FEED          ; and the wolf over it a while
+    sta hz_t+1
+    lda #2
+    sta hz_st+1
+wf_r2
     rts
-wf_ud
-    lda fl_xh,x
-    sta hz_lx+1
-    lda dg_yh
-    cmp fl_yh,x
-    lda #FIELD_Y
-    bcs wf_u
-    lda #184
-wf_u
-    sta hz_ly+1
+; its prey: an eighth of the flock a frame, the nearest still out and not
+; stunned (each way's distance summed) the prey after each round
+wf_look
+    lda fl_tick
+    and #7
+    tay
+wl_l
+    lda fl_in,y
+    ora fl_stun,y
+    bne wl_n
+    lda fl_xh,y
+    sec
+    sbc fl_xh+WOLF
+    bcs wl_x
+    eor #$FF
+    adc #1
+wl_x
+    sta f_t
+    lda fl_yh,y
+    sec
+    sbc fl_yh+WOLF
+    bcs wl_y
+    eor #$FF
+    adc #1
+wl_y
+    clc
+    adc f_t
+    bcs wl_n
+    cmp hz_pd
+    bcs wl_n
+    sta hz_pd
+    sty hz_pi
+wl_n
+    tya
+    clc
+    adc #8
+    tay
+    cpy #NSHEEP
+    bcc wl_l
+    lda fl_tick
+    and #7
+    cmp #7
+    bne wl_r
+    lda hz_pd          ; the round's over
+    cmp #$FF
+    beq wl_none
+    lda hz_pi
+    .byte $2C          ; (bit abs: skips the lda)
+wl_none
+    lda #$FF
+    sta hz_prey
+    lda #$FF
+    sta hz_pd
+wl_r
     rts
 
+; ---------------------------------------------------------------------
 ; the crow
 hz_crow
     ldx #CROW
@@ -286,12 +446,9 @@ hz_crow
     clc
     adc #16
     sta fl_xh,x
-    lda M_RND
-    sta hz_ang
     lda #FIELD_Y
     jsr hz_come
-    lda hz_stay+2
-    sta hz_t+2
+    jmp cr_fly
 cr_r
     rts
 cr_on
@@ -299,80 +456,135 @@ cr_on
     bne cr_1
     jmp hz_leave
 cr_1
-    jsr hz_shoo
-    bcs cr_off
-    ; round the flock's middle, ORBIT away
-    inc hz_ang
-    lda #ORBIT
-    sta T_X
+    cmp #2
+    bne cr_2
+    lda hz_ang         ; down, and the dog's reached it: off
+    beq cr_2
+    jsr hz_dist
+    cmp #TOUCH
+    bcs cr_2
+    jmp hz_gone
+cr_2
+    lda hz_st+2
+    cmp #4
+    beq cr_sc
+    jsr hz_hitp
+    bcc cr_3
+    lda #64            ; barked at: scattered, flapping off a way
+    jsr hz_flee
+    lda #SP_FLAP
+    sta hz_sp+2
+    lda #SCATTER
+    sta hz_t+2
+    lda #4
+    sta hz_st+2
     lda #0
-    sta T_X+1
-    sta T_Y
-    sta T_Y+1
-    sta T_T
-    lda hz_ang
-    sta T_T+1
-    lda T_X
-    clc
-    adc fl_gx
-    tay
-    lda T_X+1
-    adc #0             ; (0: on the field; $FF: off its left; 1: off its right)
-    beq cr_x
-    bmi cr_xl
-    ldy #PEN_X0-12
-    bne cr_x
-cr_xl
-    ldy #0
-cr_x
-    cpy #PEN_X0-12
-    bcc cr_x2
-    ldy #PEN_X0-12
-cr_x2
-    sty hz_tx
-    lda T_Y
-    clc
-    adc fl_gy
-    tay
-    lda T_Y+1
-    adc #0
-    beq cr_y
-    ldy #FIELD_Y
-cr_y
-    cpy #FIELD_Y
-    bcs cr_y1
-    ldy #FIELD_Y
-cr_y1
-    cpy #185
-    bcc cr_y2
-    ldy #184
-cr_y2
-    sty hz_ty
-    lda #SP_CROW
-    ldx #CROW
-    jsr hz_walk
+    sta hz_ang
+cr_sc
+    jsr hz_to
+    jsr cr_flap
+    jsr hz_tick
+    bne cr_r
+    jmp cr_fly         ; and back
+cr_3
     lda hz_st+2
     cmp #2
-    beq cr_t
-    lda hz_d           ; coming: there, once it's near
-    cmp #8
-    bcs cr_r2
+    beq cr_land
+    ; flying: darting from one spot to the next round the flock
+    jsr hz_to
+    pha
+    jsr cr_flap
+    pla
+    cmp #4
+    bcs cr_f1
+    jsr cr_dart
+cr_f1
+    jsr hz_tick
+    bne cr_r
+    lda #32            ; time to land: somewhere by the flock
+    jsr cr_spot
     lda #2
     sta hz_st+2
-cr_r2
+    lda #0
+    sta hz_ang
     rts
-cr_t
+cr_land
+    lda hz_ang
+    bne cr_down
+    jsr hz_to          ; landing
+    pha
+    jsr cr_flap
+    pla
+    cmp #2
+    bcs cr_r3
+    lda #1             ; down
+    sta hz_ang
+    lda #DOWN
+    sta hz_t+2
+    rts
+cr_down
+    lda fl_fr,x        ; still, its wings folded
+    ora #1
+    sta fl_fr,x
     jsr hz_tick
-    bne cr_r2
-cr_off
-    lda #SP_RUN        ; off up
-    sta hz_sp+2
-    lda fl_xh,x
-    sta hz_lx+2
-    lda #FIELD_Y
-    sta hz_ly+2
-    lda #3
+    beq cr_fly
+cr_r3
+    rts
+; flying, a while, from spot to spot
+cr_fly
+    lda #1
     sta hz_st+2
+    lda #0
+    sta hz_ang
+    lda M_RND
+    and #31
+    clc
+    adc #FLY
+    sta hz_t+2
+cr_dart
+    lda #SP_CROW
+    sta hz_sp+2
+    lda #64
+; a spot within A/2 each way of the flock's middle, to fly to (A a
+; power of 2)
+cr_spot
+    tay
+    lsr
+    sta f_t+1
+    dey
+    sty f_t
+    lda fl_gx
+    sta hz_bx
+    lda fl_gy
+    sta hz_by
+    lda M_RND
+    and f_t
+    sec
+    sbc f_t+1
+    sta f_desx
+    lda #0
+    sbc #0
+    sta f_desx+1
+    lda M_RND
+    and f_t
+    sec
+    sbc f_t+1
+    sta f_desy
+    lda #0
+    sbc #0
+    sta f_desy+1
+    jmp ha_go
+; its wings flapping, quick (its way kept)
+cr_flap
+    lda fl_fr,x
+    and #2
+    sta f_t
+    lda fl_tick
+    lsr
+    lsr
+    and #1
+    ora f_t
+    sta fl_fr,x
     rts
 
 ; ---------------------------------------------------------------------
@@ -406,7 +618,7 @@ ht_1
 ht_r
     rts
 
-; hz_k's actor (X) in at y A (x set), coming, still; its call
+; hz_k's actor (X) in at y A (x set), on its way, still; its call
 hz_come
     sta fl_yh,x
     ldy hz_k
@@ -415,6 +627,7 @@ hz_come
     lda #1
     sta hz_st,y
     lda #0
+    sta hz_hit,y
     sta fl_xl,x
     sta fl_yl,x
     sta fl_vxl,x
@@ -423,11 +636,31 @@ hz_come
     sta fl_vyh,x
     rts
 
-; shooed? (X the actor): C set if the dog's barked within SHOO_BRK of it,
-; or run (not crouched) within SHOO_RUN; or all's penned, the gate shut
-hz_shoo
-    lda fl_gate
-    bne hs_g
+; hz_k's actor (X) off the field for good (till the next), running: the
+; crow up, the others left
+hz_gone
+    ldy hz_k
+    lda #SP_RUN
+    sta hz_sp,y
+    lda fl_xh,x
+    sta hz_lx,y
+    lda #FIELD_Y
+    sta hz_ly,y
+    cpy #2
+    beq hg_1
+    lda fl_yh,x
+    sta hz_ly,y
+    lda #0
+    sta hz_lx,y
+hg_1
+    lda #3
+    sta hz_st,y
+    lda hz_soff,y
+    sta hz_ev
+    rts
+
+; the dog's distance from actor X (A; 255: far), its way from it T_ANG+1
+hz_dist
     lda dg_xh
     sec
     sbc fl_xh,x
@@ -443,38 +676,149 @@ hz_shoo
     sbc #0
     sta T_Y+1
     lda T_LEN+1
-    bne hs_n
-    lda T_LEN
-    ldy dg_bark
-    beq hs_run
-    cmp #SHOO_BRK
-    bcc hs_y
-hs_run
-    ldy dg_b2
-    bne hs_n
-    cmp #SHOO_RUN
-    bcc hs_y
-hs_n
-    clc
+    beq hd_r
+    lda #255
     rts
-hs_y
-    ldy hz_k           ; sent off: its call
-    lda hz_soff,y
-    sta hz_ev
-hs_g
-    sec
+hd_r
+    lda T_LEN
     rts
 
-; leaving (hz_k's, X the actor): to (hz_lx, hz_ly) at its speed, then away
-; till the next
-hz_leave
+; a hit (X the actor): C set the frame the dog barks within SHOO_BRK of it,
+; or runs (not crouched) into it, within SHOO_RUN (once, till it's clear
+; again); its call
+hz_hitp
+    lda dg_xh          ; (the dog well off each way: nothing to find)
+    sec
+    sbc fl_xh,x
+    clc
+    adc #SHOO_BRK
+    cmp #SHOO_BRK*2
+    bcs hp_clr
+    lda dg_yh
+    sec
+    sbc fl_yh,x
+    clc
+    adc #SHOO_BRK
+    cmp #SHOO_BRK*2
+    bcs hp_clr
+    jsr hz_dist
+    ldy dg_bark
+    cpy #BARK
+    bne hp_run
+    cmp #SHOO_BRK
+    bcc hp_y
+hp_run
+    ldy dg_b2
+    bne hp_clr
+    cmp #SHOO_RUN
+    bcs hp_clr
+    ldy hz_k
+    lda hz_hit,y
+    bne hp_no
+hp_y
+    ldy hz_k
+    lda #1
+    sta hz_hit,y
+    lda hz_soff,y
+    sta hz_ev
+    sec
+    rts
+hp_clr
+    ldy hz_k
+    lda #0
+    sta hz_hit,y
+hp_no
+    clc
+    rts
+
+; hz_k's actor (X) to go A pixels straight away from the dog (hz_dist's
+; way, just found), this side of the pen: (hz_lx, hz_ly)
+hz_flee
+    pha
+    lda fl_xh,x
+    sta hz_bx
+    lda fl_yh,x
+    sta hz_by
+    lda T_ANG+1
+    eor #$80
+    sta f_e+1
+    pla
+; A pixels from (hz_bx, hz_by) at the angle f_e+1 (ha_go: (f_desx,
+; f_desy) from it), held on the field this side of the pen: hz_k's (hz_lx,
+; hz_ly). (f_desx, f_desy: the dog's are done with this frame, the
+; flock's not begun)
+hz_away
+    sta T_X
+    lda #0
+    sta T_X+1
+    sta T_Y
+    sta T_Y+1
+    sta T_T
+    lda f_e+1
+    sta T_T+1
+    lda T_X
+    sta f_desx
+    lda T_X+1
+    sta f_desx+1
+    lda T_Y
+    sta f_desy
+    lda T_Y+1
+    sta f_desy+1
+ha_go
+    ldy hz_k
+    lda f_desx
+    clc
+    adc hz_bx
+    sta f_t
+    lda f_desx+1
+    adc #0             ; (0: on the field; $FF: off its left; 1: off its right)
+    bmi ha_x0
+    bne ha_xm
+    lda f_t
+    cmp #HZ_XMAX
+    bcc ha_x1
+ha_xm
+    lda #HZ_XMAX
+    bne ha_x1
+ha_x0
+    lda #0
+ha_x1
+    sta hz_lx,y
+    lda f_desy
+    clc
+    adc hz_by
+    sta f_t
+    lda f_desy+1
+    adc #0
+    bmi ha_y0
+    bne ha_ym
+    lda f_t
+    cmp #185
+    bcs ha_ym
+    cmp #FIELD_Y
+    bcs ha_y1
+ha_y0
+    lda #FIELD_Y
+    bne ha_y1
+ha_ym
+    lda #184
+ha_y1
+    sta hz_ly,y
+    rts
+
+; hz_k's actor (X) to (hz_lx, hz_ly) at its speed (hz_sp): hz_walk's
+hz_to
     ldy hz_k
     lda hz_lx,y
     sta hz_tx
     lda hz_ly,y
     sta hz_ty
     lda hz_sp,y
-    jsr hz_walk
+    jmp hz_walk
+
+; leaving (hz_k's, X the actor): off the field, then away till the next
+hz_leave
+    jsr hz_to
     cmp #2
     bcs hl_r
     ldy hz_k
@@ -488,6 +832,10 @@ hz_leave
     adc hz_next,x
     ldy hz_k
     sta hz_t,y
+    ldx hz_ix,y        ; (off the field: out of the way)
+    lda #0
+    sta fl_xh,x
+    sta fl_yh,x
 hl_r
     rts
 
@@ -591,7 +939,9 @@ hw_f
 ; ---------------------------------------------------------------------
 ; fs_hazards: sheep f_i (out of the pen) runs from the hazards near it, as
 ; from the dog: alarmed, and away the harder the closer, (reach -
-; distance) x 8, added to the flight (f_fx, f_fy)
+; distance) x 8, added to the flight (f_fx, f_fy); but never to the right,
+; toward the pen (or the hiker at the gate, the crow by it, the wolf from
+; the left would drive them in)
 fs_hazards
     ldx f_i
     lda fl_in,x
@@ -617,6 +967,23 @@ fz_one
     lda hz_reach,y
     sta f_e
     ldx hz_ix,y
+    lda fl_xh,x        ; (well out of reach either way: nothing to find)
+    sec
+    sbc f_cx
+    clc
+    adc f_e
+    cmp hz_reach2,y
+    bcs fz_r2
+    lda fl_yh,x
+    sec
+    sbc f_cy
+    clc
+    adc f_e
+    cmp hz_reach2,y
+    bcc fz_in
+fz_r2
+    rts
+fz_in
     lda fl_xh,x
     sec
     sbc f_cx
@@ -662,13 +1029,6 @@ fz_one
     sta T_T
     lda f_e+1
     sta T_T+1
-    lda T_X
-    clc
-    adc f_fx
-    sta f_fx
-    lda T_X+1
-    adc f_fx+1
-    sta f_fx+1
     lda T_Y
     clc
     adc f_fy
@@ -676,5 +1036,14 @@ fz_one
     lda T_Y+1
     adc f_fy+1
     sta f_fy+1
+    lda T_X+1          ; (never toward the pen: a hazard mustn't herd them)
+    bpl fz_x
+    lda T_X
+    clc
+    adc f_fx
+    sta f_fx
+    lda T_X+1
+    adc f_fx+1
+    sta f_fx+1
 fz_x
     rts

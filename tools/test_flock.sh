@@ -10,7 +10,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 cd "$(dirname "$A7800")"
 LOG=$("$A7800" a7800 -cart "$ROOT/build/sheepdog.a78" -video none -sound none -nothrottle \
   -seconds_to_run 120 -snapshot_directory "$OUT" -autoboot_script "$ROOT/tools/emu/flocktest.lua" \
-  -skip_gameinfo -nomouse 2>&1 | grep -E "^calm|^flee|^lane|^drive|^result|^  time")
+  -skip_gameinfo -nomouse 2>&1 | grep -E "^calm|^walk|^bark|^crouch|^lane|^drive|^result|^  time")
 echo "$LOG" | grep -v "^result"
 set -- $(echo "$LOG" | sed -n 's/^result //p')
 if [ "$1" = 0 ] && [ "$2" -lt 60 ]; then echo "flock test: PASS (slow frames $2)";
